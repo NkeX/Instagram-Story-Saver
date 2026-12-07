@@ -4,30 +4,30 @@
   const delay=ms=>new Promise(r=>setTimeout(r,ms));
   async function record(video,{active,progress,earlyStop=true}){
     const duration=video.duration;
-    if(!Number.isFinite(duration)||duration<=0||duration>180)throw Error('Не удалось определить длительность видео.');
-    if(typeof video.captureStream!=='function'||typeof MediaRecorder==='undefined')throw Error('Chrome не поддерживает запись этого видеопотока.');
+    if(!Number.isFinite(duration)||duration<=0||duration>180)throw Error('err_duration');
+    if(typeof video.captureStream!=='function'||typeof MediaRecorder==='undefined')throw Error('err_capture_support');
     const original={time:video.currentTime,paused:video.paused,rate:video.playbackRate,loop:video.loop};
     let stream,rec,timer,frame,stopReason='',maxTime=0,ended=false,finished=false,stopping=false;
     const chunks=[];let total=0;
     const check=()=>active()&&video.isConnected;
     const nearEnd=()=>maxTime>=duration-Math.min(.12,duration*.015);
     function stop(message=''){if(stopping)return;stopping=true;stopReason=message;if(rec?.state==='recording')rec.stop();}
-    function onEnded(){if(stopping)return;if(check()&&video.ended){maxTime=Math.max(maxTime,video.currentTime);ended=nearEnd();}if(ended||nearEnd())stop();else stop('Поток закончился до конца видео.');}
+    function onEnded(){if(stopping)return;if(check()&&video.ended){maxTime=Math.max(maxTime,video.currentTime);ended=nearEnd();}if(ended||nearEnd())stop();else stop('err_stream_ended');}
     function sample(t){if(!stopping&&Number.isFinite(t)&&t>=maxTime){maxTime=t;if(earlyStop&&nearEnd()){stop();try{if(check())video.pause();}catch{}}}}
     const onTime=()=>{if(check())sample(video.currentTime);};
     const onFrame=(_now,meta)=>{if(!stopping&&check()){sample(meta.mediaTime);if(!stopping)frame=video.requestVideoFrameCallback(onFrame);}};
     try{
       video.pause();video.loop=false;video.playbackRate=1;video.currentTime=0;
-      for(let i=0;i<100&&(video.seeking||video.currentTime>.25||video.readyState<2);i++){if(!check())throw Error('Исходное видео сменилось при перемотке.');await delay(50);}
-      if(!check()||video.seeking||video.currentTime>.25||video.readyState<2)throw Error('Не удалось перемотать видео к началу.');
+      for(let i=0;i<100&&(video.seeking||video.currentTime>.25||video.readyState<2);i++){if(!check())throw Error('err_seek_changed');await delay(50);}
+      if(!check()||video.seeking||video.currentTime>.25||video.readyState<2)throw Error('err_seek');
       stream=video.captureStream();
-      if(!stream.getVideoTracks().length)throw Error('Видеопоток недоступен для записи.');
+      if(!stream.getVideoTracks().length)throw Error('err_stream_unavailable');
       const mimeType=types.find(t=>MediaRecorder.isTypeSupported(t));
       rec=new MediaRecorder(stream,{...(mimeType?{mimeType}:{}),videoBitsPerSecond:8_000_000,audioBitsPerSecond:192_000});
       const result=new Promise((resolve,reject)=>{
-        rec.ondataavailable=e=>{if(e.data.size){total+=e.data.size;if(total>120*1024*1024){stopReason='Видео превышает лимит записи 120 МБ.';stop(stopReason);return;}chunks.push(e.data);}};
-        rec.onerror=e=>{const message=e.error?.message||'Ошибка записи видео.';stopReason=message;if(rec.state==='recording')stop(message);else reject(Error(message));};
-        rec.onstop=()=>{stopping=true;if(stopReason)return reject(Error(stopReason));if(!ended&&!nearEnd())return reject(Error('Видеопоток прервался до конца записи.'));if(!total)return reject(Error('Видеопоток не содержит данных.'));resolve(new Blob(chunks,{type:rec.mimeType||mimeType||'video/webm'}));};
+        rec.ondataavailable=e=>{if(e.data.size){total+=e.data.size;if(total>120*1024*1024){stopReason='err_record_limit';stop(stopReason);return;}chunks.push(e.data);}};
+        rec.onerror=e=>{const message='err_record';stopReason=message;if(rec.state==='recording')stop(message);else reject(Error(message));};
+        rec.onstop=()=>{stopping=true;if(stopReason)return reject(Error(stopReason));if(!ended&&!nearEnd())return reject(Error('err_record_interrupted'));if(!total)return reject(Error('err_record_empty'));resolve(new Blob(chunks,{type:rec.mimeType||mimeType||'video/webm'}));};
       });
       result.catch(()=>{});
       video.addEventListener('ended',onEnded,true);video.addEventListener('timeupdate',onTime,true);
@@ -36,20 +36,20 @@
       const start=performance.now();let lastAdvance=start,lastTime=0;
       timer=setInterval(()=>{
         if(rec.state!=='recording'||stopping)return;
-        if(!check()){stop(nearEnd()?'':'Instagram автоматически сменил видео до завершения записи.');return;}
+        if(!check()){stop(nearEnd()?'':'err_auto_interrupted');return;}
         const t=video.currentTime;
-        if(t<maxTime-.5){stop(nearEnd()?'':'Воспроизведение было перемотано.');return;}
+        if(t<maxTime-.5){stop(nearEnd()?'':'err_playback_seek');return;}
         if(video.ended){onEnded();return;}
         sample(t);
         if(maxTime>lastTime+.02){lastTime=maxTime;lastAdvance=performance.now();}
-        if(performance.now()-lastAdvance>10000||performance.now()-start>duration*3000+20000){stop('Воспроизведение остановилось. Повторите скачивание.');return;}
+        if(performance.now()-lastAdvance>10000||performance.now()-start>duration*3000+20000){stop('err_playback_stalled');return;}
         if(!stopping)progress(Math.min(99,Math.floor(t/duration*100)));
       },40);
-      try{await video.play();}catch(e){stop('Не удалось запустить видео.');}
+      try{await video.play();}catch(e){stop('err_playback_start');}
       const blob=await result;finished=true;return blob;
     }finally{
       clearInterval(timer);if(frame!==undefined)video.cancelVideoFrameCallback?.(frame);video.removeEventListener('ended',onEnded,true);video.removeEventListener('timeupdate',onTime,true);
-      if(rec?.state==='recording')stop('Запись отменена.');
+      if(rec?.state==='recording')stop('err_record_cancelled');
       stream?.getTracks().forEach(t=>t.stop());
       if(check()){
         try{video.loop=original.loop;video.playbackRate=original.rate;if(!finished){video.currentTime=original.time;if(!original.paused)video.play().catch(()=>{});else video.pause();}}catch{}
@@ -93,8 +93,8 @@
   }
   async function send(blob,meta,sendMessage){
     const token=crypto.randomUUID();const mime=blob.type.split(';')[0];
-    if(!blob.size||blob.size>120*1024*1024||!['video/mp4','video/webm'].includes(mime))throw Error('Недопустимый размер или формат видео.');
-    async function call(message){const r=await sendMessage(message);if(!r?.ok)throw Error(r?.error||'Ошибка сохранения записи.');return r;}
+    if(!blob.size||blob.size>120*1024*1024||!['video/mp4','video/webm'].includes(mime))throw Error('err_video_size_format');
+    async function call(message){const r=await sendMessage(message);if(!r?.ok)throw Error(r?.error||'err_save_recording');return r;}
     try{
       await call({action:'record-start',token,mime,...meta});
       for(let offset=0;offset<blob.size;offset+=512*1024){const bytes=new Uint8Array(await blob.slice(offset,offset+512*1024).arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));await call({action:'record-chunk',token,base64:btoa(binary)});}

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0 — Localization (release candidate)
+
+- Add automatic Chrome UI locale selection with English and Russian message catalogs and English fallback.
+- Localize extension description, button tooltip, accessible name, status, progress and errors.
+- Keep internal error codes independent of the UI language and avoid displaying raw browser errors.
+- Retain v1.4.0 permissions, download behavior and security controls.
+- Include expanded English README and five localization tests (33 total automated tests).
+- Live Chrome/Instagram acceptance remains pending.
+
 ## 1.4.0 — Security Hardening (release candidate)
 
 - Require trusted user clicks and validate MAIN-world response schemas.

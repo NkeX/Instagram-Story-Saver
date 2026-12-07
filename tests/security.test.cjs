@@ -39,7 +39,7 @@ test('direct download fails closed for redirect, partial, HTML, mismatch and hug
   for(const r of [response(jpeg,{},200,'https://evil.test/a.jpg',true),response(jpeg,{},200,'https://cdninstagram.com/other.jpg',true),response(jpeg,{},206),response(jpeg,{'content-range':'bytes 0-5/100'}),response('<html>',{'content-type':'text/html'}),response(mp4,{'content-type':'image/jpeg'}),response(jpeg,{'content-length':String(S.MAX_IMAGE+1)})])await assert.rejects(S.fetchMedia(url,'image',async()=>r));
 });
 test('bounded reader rejects streaming data beyond budget, even without content-length',async()=>{
-  await assert.rejects(S.readBounded(new Response(new Uint8Array(64)),32),/лимит/);assert.equal((await S.readBounded(new Response(new Uint8Array(16)),32)).size,16);
+  await assert.rejects(S.readBounded(new Response(new Uint8Array(64)),32),/err_file_limit/);assert.equal((await S.readBounded(new Response(new Uint8Array(16)),32)).size,16);
 });
 function offscreen(){
   let listener;const urls=new Map();let seq=0;const ctx=vm.createContext({ISSSecurity:S,Blob,Uint8Array,atob,Date,setTimeout:()=>0,clearTimeout(){},URL:{createObjectURL:b=>{const u='blob:fixture/'+ ++seq;urls.set(u,b);return u;},revokeObjectURL:u=>urls.delete(u)},chrome:{runtime:{id:ext,getURL:p=>'chrome-extension://'+ext+'/'+p,onMessage:{addListener:l=>listener=l}}}});
@@ -65,7 +65,7 @@ test('manifest limits permissions and explicitly disables external code',()=>{
   const m=require('../manifest.json');assert.deepEqual(m.permissions,['downloads','offscreen']);assert.deepEqual(m.host_permissions,['https://*.cdninstagram.com/*','https://*.fbcdn.net/*']);assert.equal(m.externally_connectable,undefined);assert.equal(m.web_accessible_resources,undefined);assert.match(m.content_security_policy.extension_pages,/script-src 'self'/);assert.match(m.content_security_policy.extension_pages,/object-src 'none'/);
 });
 test('untrusted synthetic click does not trigger media selection or extension calls',async()=>{
-  let click,queries=0;const btn={addEventListener:(name,f)=>{if(name==='click')click=f;}};const shadow={querySelector:s=>s==='button'?btn:{style:{}}};const root={style:{},attachShadow:()=>shadow,isConnected:true};const ctx=vm.createContext({document:{createElement:()=>root,querySelectorAll:()=>{queries++;return [];},documentElement:{}},location:{pathname:'/stories/alice/123/'},window:{addEventListener(){}},innerWidth:1000,innerHeight:1000,URL,setInterval(){}});
+  let click,queries=0;const btn={setAttribute(){},addEventListener:(name,f)=>{if(name==='click')click=f;}};const shadow={querySelector:s=>s==='button'?btn:{style:{}}};const root={style:{},attachShadow:()=>shadow,isConnected:true};const ctx=vm.createContext({chrome:{i18n:{getMessage:key=>key}},document:{createElement:()=>root,querySelectorAll:()=>{queries++;return [];},documentElement:{}},location:{pathname:'/stories/alice/123/'},window:{addEventListener(){}},innerWidth:1000,innerHeight:1000,URL,setInterval(){}});
   for(const file of ['security.js','story-core.js','content.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../'+file),'utf8'),ctx);
   const before=queries;await click({isTrusted:false,preventDefault(){},stopPropagation(){}});assert.equal(queries,before);
 });

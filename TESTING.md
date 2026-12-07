@@ -2,8 +2,9 @@
 
 Automated: `node --test tests/*.test.cjs` (Node.js 22+). Check every bundled JavaScript file with `node --check <file>`.
 
-Manual Chrome acceptance (not yet run for 1.4.0):
+Manual Chrome acceptance (not yet run for 1.5.0):
 
+- Test Chrome in English and Russian; restart after changing display language if needed. Confirm localized extension description, tooltip, accessibility label, status, progress and errors. Check English fallback with an unsupported locale.
 - Load unpacked; confirm no manifest/service-worker errors, and only the documented host/API permissions.
 - Open a normal photo story, save it and confirm the filename, image contents and subfolder. Repeat on a Highlight photo.
 - Test direct MP4, original Blob, complete MSE and original-player fallback video in regular stories and Highlights. Check duration, playback, audio and identity; repeat the same download.
@@ -12,4 +13,4 @@ Manual Chrome acceptance (not yet run for 1.4.0):
 - Test two tabs, simultaneous jobs, tab closure and cache release. Observe memory in Chrome Task Manager; limits are logical, not hard process RAM caps.
 - Verify audio on videos with music; confirm no audio recording permission is requested.
 
-This version was not accepted in a real browser: the test environment has `ExtensionInstallBlocklist: ["*"]` and `URLBlocklist: ["*"]`. The worker could not be started. Do not disable managed security policies to test; use a separate normal browser/profile on a machine you control.
+Version 1.5.0 has not been accepted in a real browser. In the previous release, the test environment had `ExtensionInstallBlocklist: ["*"]` and `URLBlocklist: ["*"]`. The worker could not be started. Do not disable managed security policies to test; use a separate normal browser/profile on a machine you control.

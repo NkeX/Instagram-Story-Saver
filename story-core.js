@@ -24,8 +24,8 @@
     // Never use a photo as a substitute for an unresolved video.
     const src=entry?.type===type&&mediaUrl(entry.url)?mediaUrl(entry.url):snapshot.urls.map(mediaUrl).find(Boolean);
     const owner=username(s.username)||username(result?.groupOwner)||username(entry?.username)||username(header);
-    if(!src)return {error:type==='video'?'Не найдена полная ссылка на видео. Откройте историю повторно.':'Фото ещё не загрузилось.'};
-    if(!owner)return {error:'Не удалось определить имя профиля. Откройте «Актуальное» из профиля.'};
+    if(!src)return {error:type==='video'?'err_no_video_url':'err_photo_loading'};
+    if(!owner)return {error:'err_owner'};
     return {url:src,type,username:owner,id:numeric(entry?.id)||numeric(s.id)||numeric(snapshot.id)||hashId(mediaKey(src)||src)};
   }
   const api={username,numeric,route,mediaUrl,mediaKey,sameMedia,profileFromHref,hashId,resolve,identity,replyOwner};

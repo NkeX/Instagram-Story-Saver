@@ -1,0 +1,218 @@
+{
+  "description": {
+    "message": "Save photos and videos from open Instagram Stories and Highlights."
+  },
+  "download_button": {
+    "message": "Download current story"
+  },
+  "story_loading": {
+    "message": "The story is still loading."
+  },
+  "checking_file": {
+    "message": "Checking and saving file…"
+  },
+  "download_started": {
+    "message": "Download started"
+  },
+  "find_video": {
+    "message": "Looking for the original video…"
+  },
+  "independent_player": {
+    "message": "Saving in a separate player…"
+  },
+  "record_wait": {
+    "message": "Saving video: do not switch stories…"
+  },
+  "saving_file": {
+    "message": "Saving file…"
+  },
+  "video_started": {
+    "message": "Video download started"
+  },
+  "err_story_changed": {
+    "message": "The story changed. Click again."
+  },
+  "err_photo_validation": {
+    "message": "The photo failed validation."
+  },
+  "err_owner": {
+    "message": "Could not identify the profile username. Open Highlights from the profile."
+  },
+  "err_video_changed": {
+    "message": "The source video changed. Click again."
+  },
+  "err_auto_changed": {
+    "message": "Instagram automatically switched videos. Click again."
+  },
+  "err_photo_unavailable": {
+    "message": "The photo is unavailable."
+  },
+  "err_download": {
+    "message": "Download failed."
+  },
+  "err_no_video_url": {
+    "message": "No complete video URL found. Reopen the story."
+  },
+  "err_photo_loading": {
+    "message": "The photo has not loaded yet."
+  },
+  "err_record_format_unknown": {
+    "message": "Unknown recording format."
+  },
+  "err_action": {
+    "message": "Invalid operation."
+  },
+  "err_story_data": {
+    "message": "Invalid story data."
+  },
+  "err_profile_mismatch": {
+    "message": "The profile does not match the open story."
+  },
+  "err_media_url": {
+    "message": "Invalid media URL."
+  },
+  "err_record_session": {
+    "message": "Invalid recording session."
+  },
+  "err_record_format": {
+    "message": "Invalid recording format."
+  },
+  "err_record_chunk": {
+    "message": "Invalid recording chunk."
+  },
+  "err_save_file": {
+    "message": "Could not save the file."
+  },
+  "err_local_file": {
+    "message": "Invalid local file."
+  },
+  "err_safe_save": {
+    "message": "Could not safely save the media. Check the file format, size or availability."
+  },
+  "err_file_data": {
+    "message": "Invalid file data."
+  },
+  "err_file_format": {
+    "message": "File format failed validation."
+  },
+  "err_file_limit": {
+    "message": "File size limit exceeded."
+  },
+  "err_empty_response": {
+    "message": "Empty response."
+  },
+  "err_empty_file": {
+    "message": "Empty file."
+  },
+  "err_partial_response": {
+    "message": "Partial response or redirect."
+  },
+  "err_response_type": {
+    "message": "Invalid response type."
+  },
+  "err_duration": {
+    "message": "Could not determine a supported video duration."
+  },
+  "err_capture_support": {
+    "message": "Chrome does not support recording this video stream."
+  },
+  "err_stream_ended": {
+    "message": "The stream ended before the video finished."
+  },
+  "err_seek_changed": {
+    "message": "The source video changed while seeking."
+  },
+  "err_seek": {
+    "message": "Could not seek to the beginning of the video."
+  },
+  "err_stream_unavailable": {
+    "message": "The video stream is unavailable for recording."
+  },
+  "err_record_limit": {
+    "message": "The video exceeds the 120 MiB recording limit."
+  },
+  "err_record": {
+    "message": "Video recording failed."
+  },
+  "err_record_interrupted": {
+    "message": "The video stream was interrupted before recording finished."
+  },
+  "err_record_empty": {
+    "message": "The video stream contains no data."
+  },
+  "err_auto_interrupted": {
+    "message": "Instagram automatically switched videos before recording finished."
+  },
+  "err_playback_seek": {
+    "message": "Playback was seeked to another position."
+  },
+  "err_playback_stalled": {
+    "message": "Playback stopped. Try downloading again."
+  },
+  "err_playback_start": {
+    "message": "Could not start video playback."
+  },
+  "err_record_cancelled": {
+    "message": "Recording cancelled."
+  },
+  "err_video_size_format": {
+    "message": "Invalid video size or format."
+  },
+  "err_save_recording": {
+    "message": "Could not save the recording."
+  },
+  "err_session": {
+    "message": "Invalid session."
+  },
+  "err_busy": {
+    "message": "Wait for the previous download to finish."
+  },
+  "err_rate": {
+    "message": "Too many requests."
+  },
+  "err_session_expired": {
+    "message": "Session expired."
+  },
+  "err_invalid_media": {
+    "message": "Invalid media."
+  },
+  "err_invalid_format": {
+    "message": "Invalid format."
+  },
+  "err_save_session_expired": {
+    "message": "Save session expired."
+  },
+  "err_chunk": {
+    "message": "Invalid chunk."
+  },
+  "err_record_budget": {
+    "message": "Recording limit exceeded."
+  },
+  "err_no_record_data": {
+    "message": "No recording data."
+  },
+  "err_unknown_action": {
+    "message": "Unknown operation."
+  },
+  "err_security": {
+    "message": "The file or operation failed security validation."
+  },
+  "record_progress": {
+    "message": "Saving video: $PERCENT$%.",
+    "placeholders": {
+      "percent": {
+        "content": "$1",
+        "example": "50"
+      }
+    }
+  },
+  "record_progress_wait": {
+    "message": "Saving video: $PERCENT$%. Do not switch stories.",
+    "placeholders": {
+      "percent": {
+        "content": "$1",
+        "example": "50"
+      }
+    }
+  }
+}

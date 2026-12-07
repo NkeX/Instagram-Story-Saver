@@ -1,0 +1,218 @@
+{
+  "description": {
+    "message": "Скачивание фото и видео из открытых историй и Актуального Instagram."
+  },
+  "download_button": {
+    "message": "Скачать текущую историю"
+  },
+  "story_loading": {
+    "message": "История ещё загружается."
+  },
+  "checking_file": {
+    "message": "Проверка и сохранение файла…"
+  },
+  "download_started": {
+    "message": "Загрузка началась"
+  },
+  "find_video": {
+    "message": "Поиск исходного видео…"
+  },
+  "independent_player": {
+    "message": "Сохранение в отдельном плеере…"
+  },
+  "record_wait": {
+    "message": "Сохранение видео: не переключайте историю…"
+  },
+  "saving_file": {
+    "message": "Сохранение файла…"
+  },
+  "video_started": {
+    "message": "Загрузка видео началась"
+  },
+  "err_story_changed": {
+    "message": "История сменилась. Нажмите ещё раз."
+  },
+  "err_photo_validation": {
+    "message": "Фото не прошло проверку."
+  },
+  "err_owner": {
+    "message": "Не удалось определить имя профиля. Откройте «Актуальное» из профиля."
+  },
+  "err_video_changed": {
+    "message": "Исходное видео сменилось. Нажмите ещё раз."
+  },
+  "err_auto_changed": {
+    "message": "Instagram автоматически сменил видео. Нажмите ещё раз."
+  },
+  "err_photo_unavailable": {
+    "message": "Фото недоступно."
+  },
+  "err_download": {
+    "message": "Ошибка загрузки"
+  },
+  "err_no_video_url": {
+    "message": "Не найдена полная ссылка на видео. Откройте историю повторно."
+  },
+  "err_photo_loading": {
+    "message": "Фото ещё не загрузилось."
+  },
+  "err_record_format_unknown": {
+    "message": "Неизвестный формат записи."
+  },
+  "err_action": {
+    "message": "Недопустимая операция."
+  },
+  "err_story_data": {
+    "message": "Некорректные данные истории."
+  },
+  "err_profile_mismatch": {
+    "message": "Профиль не соответствует открытой истории."
+  },
+  "err_media_url": {
+    "message": "Недопустимый адрес медиа."
+  },
+  "err_record_session": {
+    "message": "Некорректная сессия записи."
+  },
+  "err_record_format": {
+    "message": "Недопустимый формат записи."
+  },
+  "err_record_chunk": {
+    "message": "Некорректный блок записи."
+  },
+  "err_save_file": {
+    "message": "Не удалось сохранить файл."
+  },
+  "err_local_file": {
+    "message": "Некорректный локальный файл."
+  },
+  "err_safe_save": {
+    "message": "Не удалось безопасно сохранить медиа. Проверьте формат, размер или доступность файла."
+  },
+  "err_file_data": {
+    "message": "Некорректные данные файла."
+  },
+  "err_file_format": {
+    "message": "Формат файла не прошёл проверку."
+  },
+  "err_file_limit": {
+    "message": "Превышен лимит файла."
+  },
+  "err_empty_response": {
+    "message": "Пустой ответ."
+  },
+  "err_empty_file": {
+    "message": "Пустой файл."
+  },
+  "err_partial_response": {
+    "message": "Неполный ответ или перенаправление."
+  },
+  "err_response_type": {
+    "message": "Недопустимый тип ответа."
+  },
+  "err_duration": {
+    "message": "Не удалось определить длительность видео."
+  },
+  "err_capture_support": {
+    "message": "Chrome не поддерживает запись этого видеопотока."
+  },
+  "err_stream_ended": {
+    "message": "Поток закончился до конца видео."
+  },
+  "err_seek_changed": {
+    "message": "Исходное видео сменилось при перемотке."
+  },
+  "err_seek": {
+    "message": "Не удалось перемотать видео к началу."
+  },
+  "err_stream_unavailable": {
+    "message": "Видеопоток недоступен для записи."
+  },
+  "err_record_limit": {
+    "message": "Видео превышает лимит записи 120 МБ."
+  },
+  "err_record": {
+    "message": "Ошибка записи видео."
+  },
+  "err_record_interrupted": {
+    "message": "Видеопоток прервался до конца записи."
+  },
+  "err_record_empty": {
+    "message": "Видеопоток не содержит данных."
+  },
+  "err_auto_interrupted": {
+    "message": "Instagram автоматически сменил видео до завершения записи."
+  },
+  "err_playback_seek": {
+    "message": "Воспроизведение было перемотано."
+  },
+  "err_playback_stalled": {
+    "message": "Воспроизведение остановилось. Повторите скачивание."
+  },
+  "err_playback_start": {
+    "message": "Не удалось запустить видео."
+  },
+  "err_record_cancelled": {
+    "message": "Запись отменена."
+  },
+  "err_video_size_format": {
+    "message": "Недопустимый размер или формат видео."
+  },
+  "err_save_recording": {
+    "message": "Ошибка сохранения записи."
+  },
+  "err_session": {
+    "message": "Некорректная сессия."
+  },
+  "err_busy": {
+    "message": "Дождитесь окончания предыдущей загрузки."
+  },
+  "err_rate": {
+    "message": "Слишком много запросов."
+  },
+  "err_session_expired": {
+    "message": "Сессия истекла."
+  },
+  "err_invalid_media": {
+    "message": "Недопустимое медиа."
+  },
+  "err_invalid_format": {
+    "message": "Недопустимый формат."
+  },
+  "err_save_session_expired": {
+    "message": "Сессия сохранения истекла."
+  },
+  "err_chunk": {
+    "message": "Некорректный блок."
+  },
+  "err_record_budget": {
+    "message": "Превышен лимит записи."
+  },
+  "err_no_record_data": {
+    "message": "Нет данных записи."
+  },
+  "err_unknown_action": {
+    "message": "Неизвестная операция."
+  },
+  "err_security": {
+    "message": "Файл или операция не прошли проверку безопасности."
+  },
+  "record_progress": {
+    "message": "Сохранение видео: $PERCENT$%.",
+    "placeholders": {
+      "percent": {
+        "content": "$1",
+        "example": "50"
+      }
+    }
+  },
+  "record_progress_wait": {
+    "message": "Сохранение видео: $PERCENT$%. Не переключайте историю.",
+    "placeholders": {
+      "percent": {
+        "content": "$1",
+        "example": "50"
+      }
+    }
+  }
+}

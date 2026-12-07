@@ -10,7 +10,7 @@ function buildFilename(meta,now=new Date()){
   return S.filename(meta,mime,now);
 }
 function recordingFilename(meta,now=new Date()){
-  if(!['video/mp4','video/webm'].includes(meta.mime))throw Error('Неизвестный формат записи.');return S.filename(meta,meta.mime,now);
+  if(!['video/mp4','video/webm'].includes(meta.mime))throw Error('err_record_format_unknown');return S.filename(meta,meta.mime,now);
 }
 function validSender(sender,extensionId){
   try{const u=new URL(sender.url);return (!extensionId||sender.id===extensionId)&&u.origin==='https://www.instagram.com'&&!!C.route(u.pathname)&&sender.frameId===0&&Number.isInteger(sender.tab?.id)&&sender.tab.id>=0&&(!extensionId||typeof sender.documentId==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(sender.documentId));}catch{return false;}
@@ -24,17 +24,17 @@ async function ensureOffscreen(){
 }
 const allowed=new Set(['download-story','record-start','record-chunk','record-finish','record-cancel']);
 function validateMessage(m,sender){
-  if(!m||typeof m!=='object'||m.target!==undefined||!allowed.has(m.action))throw Error('Недопустимая операция.');
+  if(!m||typeof m!=='object'||m.target!==undefined||!allowed.has(m.action))throw Error('err_action');
   const start=m.action==='record-start'||m.action==='download-story';
   if(start){
-    if(!S.owner(m.username)||!S.id(m.id))throw Error('Некорректные данные истории.');
+    if(!S.owner(m.username)||!S.id(m.id))throw Error('err_story_data');
     const route=C.route(new URL(sender.url).pathname);
-    if(route.username&&route.username.toLowerCase()!==m.username.toLowerCase())throw Error('Профиль не соответствует открытой истории.');
+    if(route.username&&route.username.toLowerCase()!==m.username.toLowerCase())throw Error('err_profile_mismatch');
   }
-  if(m.action==='download-story'&&(!S.type(m.type)||!isMediaUrl(m.url)))throw Error('Недопустимый адрес медиа.');
-  if(m.action!=='download-story'&&!S.uuid(m.token))throw Error('Некорректная сессия записи.');
-  if(m.action==='record-start'&&!['video/mp4','video/webm'].includes(m.mime))throw Error('Недопустимый формат записи.');
-  if(m.action==='record-chunk'&&(typeof m.base64!=='string'||m.base64.length===0||m.base64.length>699052||m.base64.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(m.base64)))throw Error('Некорректный блок записи.');
+  if(m.action==='download-story'&&(!S.type(m.type)||!isMediaUrl(m.url)))throw Error('err_media_url');
+  if(m.action!=='download-story'&&!S.uuid(m.token))throw Error('err_record_session');
+  if(m.action==='record-start'&&!['video/mp4','video/webm'].includes(m.mime))throw Error('err_record_format');
+  if(m.action==='record-chunk'&&(typeof m.base64!=='string'||m.base64.length===0||m.base64.length>699052||m.base64.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(m.base64)))throw Error('err_record_chunk');
 }
 async function handle(m,sender){
   validateMessage(m,sender);const key=sender.tab.id+':'+sender.documentId+':'+(m.action==='download-story'?crypto.randomUUID():m.token);
@@ -44,11 +44,11 @@ async function handle(m,sender){
   if(m.action==='download-story')Object.assign(payload,{url:m.url,type:m.type,username:m.username,id:m.id});
   if(m.action==='record-chunk')payload.base64=m.base64;
   const result=await chrome.runtime.sendMessage(payload);
-  if(!result?.ok)throw Error(result?.error||'Не удалось сохранить файл.');
+  if(!result?.ok)throw Error(result?.error||'err_save_file');
   if(!['record-finish','download-story'].includes(m.action))return {ok:true};
   try{
     const prefix='blob:'+chrome.runtime.getURL('');
-    if(typeof result.url!=='string'||!result.url.startsWith(prefix)||!S.uuid(result.url.slice(prefix.length))||!S.safeFilename(result.filename))throw Error('Некорректный локальный файл.');
+    if(typeof result.url!=='string'||!result.url.startsWith(prefix)||!S.uuid(result.url.slice(prefix.length))||!S.safeFilename(result.filename))throw Error('err_local_file');
     const downloadId=await chrome.downloads.download({url:result.url,filename:result.filename,saveAs:false,conflictAction:'uniquify'});
     // Very small downloads may finish before onChanged observes them.
     const [item]=await chrome.downloads.search({id:downloadId}).catch(()=>[]);
@@ -59,7 +59,7 @@ async function handle(m,sender){
 if(typeof chrome!=='undefined'&&chrome.runtime?.onMessage){
   chrome.runtime.onMessage.addListener((m,s,respond)=>{
     if(!validSender(s,chrome.runtime.id)||!allowed.has(m?.action)||m.target!==undefined)return false;
-    handle(m,s).then(respond,()=>respond({ok:false,error:'Не удалось безопасно сохранить медиа. Проверьте формат, размер или доступность файла.'}));return true;
+    handle(m,s).then(respond,()=>respond({ok:false,error:'err_safe_save'}));return true;
   });
   chrome.downloads.onChanged.addListener(async delta=>{
     if(!['complete','interrupted'].includes(delta.state?.current))return;

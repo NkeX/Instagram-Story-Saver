@@ -11,7 +11,7 @@
   const id=x=>typeof x==='string'&&/^\d{1,30}$/.test(x);
   const type=x=>x==='image'||x==='video';
   function filename(meta,mime,now=new Date()){
-    if(!owner(meta?.username)||!id(meta?.id)||!Object.hasOwn(formats,mime))throw Error('Некорректные данные файла.');
+    if(!owner(meta?.username)||!id(meta?.id)||!Object.hasOwn(formats,mime))throw Error('err_file_data');
     const user=meta.username.replace(/^\.+|\.+$/g,'');
     return `Instagram Stories/${user}_${now.toISOString().replace('T','_').replace(/:/g,'-').slice(0,19)}_${meta.id}.${formats[mime]}`;
   }
@@ -35,21 +35,21 @@
   }
   function validateBytes(head,declared,kind){
     const mime=sniff(head);const advertised=String(declared||'').split(';')[0].trim().toLowerCase();
-    if(!type(kind)||!mime.startsWith(kind+'/')||!Object.hasOwn(formats,mime)||!(advertised===mime||advertised==='application/octet-stream'||advertised===''))throw Error('Формат файла не прошёл проверку.');
+    if(!type(kind)||!mime.startsWith(kind+'/')||!Object.hasOwn(formats,mime)||!(advertised===mime||advertised==='application/octet-stream'||advertised===''))throw Error('err_file_format');
     return mime;
   }
   async function readBounded(response,limit){
-    const length=response.headers.get('content-length');if(length!==null&&(!/^\d+$/.test(length)||Number(length)>limit))throw Error('Превышен лимит файла.');
-    if(!response.body)throw Error('Пустой ответ.');
+    const length=response.headers.get('content-length');if(length!==null&&(!/^\d+$/.test(length)||Number(length)>limit))throw Error('err_file_limit');
+    if(!response.body)throw Error('err_empty_response');
     const reader=response.body.getReader(), chunks=[];let size=0;
-    try{for(;;){const {done,value}=await reader.read();if(done)break;if(!value?.byteLength)continue;size+=value.byteLength;if(size>limit||chunks.length>=32768)throw Error('Превышен лимит файла.');chunks.push(value);}if(!size)throw Error('Пустой файл.');return new Blob(chunks);}
+    try{for(;;){const {done,value}=await reader.read();if(done)break;if(!value?.byteLength)continue;size+=value.byteLength;if(size>limit||chunks.length>=32768)throw Error('err_file_limit');chunks.push(value);}if(!size)throw Error('err_empty_file');return new Blob(chunks);}
     catch(e){reader.cancel().catch(()=>{});throw e;}finally{reader.releaseLock();}
   }
   async function fetchMedia(url,kind,fetcher=fetch){
-    if(!mediaUrl(url)||!type(kind))throw Error('Недопустимый адрес медиа.');
+    if(!mediaUrl(url)||!type(kind))throw Error('err_media_url');
     const r=await fetcher(url,{method:'GET',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',signal:AbortSignal.timeout(25000)});
-    if(r.status!==200||r.redirected||r.headers.get('content-range')||!mediaUrl(r.url)||new URL(r.url).href!==new URL(url).href)throw Error('Неполный ответ или перенаправление.');
-    const declared=r.headers.get('content-type');if(declared&&!declared.toLowerCase().startsWith(kind+'/')&&!/^application\/octet-stream(?:;|$)/i.test(declared))throw Error('Недопустимый тип ответа.');
+    if(r.status!==200||r.redirected||r.headers.get('content-range')||!mediaUrl(r.url)||new URL(r.url).href!==new URL(url).href)throw Error('err_partial_response');
+    const declared=r.headers.get('content-type');if(declared&&!declared.toLowerCase().startsWith(kind+'/')&&!/^application\/octet-stream(?:;|$)/i.test(declared))throw Error('err_response_type');
     const blob=await readBounded(r,kind==='image'?MAX_IMAGE:MAX_FILE);
     const mime=validateBytes(new Uint8Array(await blob.slice(0,256).arrayBuffer()),declared,kind);
     return blob.slice(0,blob.size,mime);

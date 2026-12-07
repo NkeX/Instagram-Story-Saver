@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Instagram Story Saver",
-  "version": "1.4.0",
-  "description": "Скачивание фото и видео из открытых историй и Актуального Instagram.",
+  "version": "1.5.0",
+  "description": "__MSG_description__",
   "permissions": [
     "downloads",
     "offscreen"
@@ -44,5 +44,6 @@
   ],
   "content_security_policy": {
     "extension_pages": "default-src 'none'; script-src 'self'; object-src 'none'; connect-src https://*.cdninstagram.com https://*.fbcdn.net; base-uri 'none'; frame-ancestors 'none'"
-  }
+  },
+  "default_locale": "en"
 }

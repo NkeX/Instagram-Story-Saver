@@ -6,8 +6,15 @@
   shadow.innerHTML = `<style>
     button{all:unset;box-sizing:border-box;display:grid;place-items:center;width:40px;height:40px;border:1px solid #ffffff33;border-radius:11px;background:#141414c9;color:white;cursor:pointer;pointer-events:auto;transition:background .15s;backdrop-filter:blur(8px)}
     button:hover{background:#000e}button:focus-visible{outline:2px solid white;outline-offset:2px}button:disabled{opacity:.6;cursor:wait}svg{width:21px;height:21px}span{display:none;position:absolute;right:0;top:48px;width:max-content;max-width:245px;padding:8px 11px;background:#171717ed;color:#fff;border-radius:8px;font:12px/1.45 system-ui,sans-serif;box-shadow:0 3px 12px #0005}
-  </style><button type="button" title="Скачать текущую историю" aria-label="Скачать текущую историю"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button><span role="status" aria-live="polite"></span>`;
+  </style><button type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button><span role="status" aria-live="polite"></span>`;
   const button = shadow.querySelector('button'), status = shadow.querySelector('span');
+  // Translate only in the isolated extension context, never in MAIN.
+  function t(key, substitutions) {
+    const valid=typeof key==='string'&&/^[a-z][a-z0-9_]{0,63}$/.test(key);
+    return (valid&&(substitutions?chrome.i18n.getMessage(key,substitutions):chrome.i18n.getMessage(key)))||chrome.i18n.getMessage('err_download');
+  }
+  button.title=t('download_button');
+  button.setAttribute('aria-label',button.title);
   let busy = false, toastTimer, lastKey = '';
   const ownMedia=new WeakSet();
   const C=globalThis.ISSCore, S=globalThis.ISSSecurity;
@@ -49,7 +56,7 @@
     root.style.left = `${Math.max(4,Math.min(innerWidth-44,(m?.r.right ?? Math.min(innerWidth,innerWidth/2+innerHeight*9/32))-52))}px`;
     root.style.top = `${Math.max(8,Math.min(innerHeight-48,(m?.r.top ?? 0)+76))}px`;
   }
-  function notify(message, persistent=false) {status.textContent=message;status.style.display='block';clearTimeout(toastTimer);if(!persistent)toastTimer=setTimeout(()=>status.style.display='none',4500);}
+  function notify(key, persistent=false, substitutions) {status.textContent=t(key,substitutions);status.style.display='block';clearTimeout(toastTimer);if(!persistent)toastTimer=setTimeout(()=>status.style.display='none',4500);}
   function snapshot(m){
     const el=m.el;
     const urls=[el.currentSrc,el.src,...Array.from(el.querySelectorAll('source')).map(x=>x.src)].filter(Boolean);
@@ -94,7 +101,7 @@
   for(const name of ['pointerdown','pointerup','mousedown','mouseup','dblclick'])button.addEventListener(name,e=>e.stopPropagation());
   button.addEventListener('click',async e=>{
     e.preventDefault();e.stopPropagation();if(!e.isTrusted||busy)return;
-    const s=story();const m=visibleMedia();if(!s)return;if(!m){notify('История ещё загружается.');return;}
+    const s=story();const m=visibleMedia();if(!s)return;if(!m){notify('story_loading');return;}
     busy=true;button.disabled=true;
     let directVideo, directWasPaused, directSrc;
     try{
@@ -102,19 +109,19 @@
       const info=cached(s,snap,header),source=C.resolve(s,snap,info,header);
       if(!source.error){
         const current=visibleMedia();
-        if(story()?.key!==s.key||!current||current.el!==m.el||JSON.stringify(snapshot(current))!==JSON.stringify(snap))throw Error('История сменилась. Нажмите ещё раз.');
+        if(story()?.key!==s.key||!current||current.el!==m.el||JSON.stringify(snapshot(current))!==JSON.stringify(snap))throw Error('err_story_changed');
         if(m.type==='video'){directVideo=m.el;directWasPaused=directVideo.paused;directSrc=directVideo.currentSrc||directVideo.src;directVideo.pause();}
-        notify('Проверка и сохранение файла…',true);
+        notify('checking_file',true);
         const result=await chrome.runtime.sendMessage({action:'download-story',...source}).catch(()=>({ok:false}));
-        if(result?.ok){notify('Загрузка началась');return;}
-        if(m.type!=='video')throw Error(result?.error||'Фото не прошло проверку.');
+        if(result?.ok){notify('download_started');return;}
+        if(m.type!=='video')throw Error(result?.error||'err_photo_validation');
         // If a CDN response is rejected, video may still be saved from the visible player.
         await new Promise(resolve=>setTimeout(resolve,1100));
-        if(story()?.key!==s.key||!m.el.isConnected||JSON.stringify(snapshot(m))!==JSON.stringify(snap))throw Error('История сменилась. Нажмите ещё раз.');
+        if(story()?.key!==s.key||!m.el.isConnected||JSON.stringify(snapshot(m))!==JSON.stringify(snap))throw Error('err_story_changed');
       }
       if(m.type==='video'){
         const meta=C.identity(s,snap,info,header);
-        if(!meta.username)throw Error('Не удалось определить имя профиля. Откройте «Актуальное» из профиля.');
+        if(!meta.username)throw Error('err_owner');
         const video=m.el,src=video.currentSrc||video.src;
         // Visibility can change during seeking or a UI redraw; use pinned element/source instead.
         const active=()=>story()?.key===s.key&&video.isConnected&&(video.currentSrc||video.src)===src;
@@ -122,30 +129,30 @@
         // Pause immediately, before the asynchronous Blob lookup, to avoid advancing meanwhile.
         video.pause();
         try{
-          notify('Поиск исходного видео…',true);
+          notify('find_video',true);
           let blob=await ISSRecorder.originalBlob(video);
           if(!blob){
-            if(!active())throw Error('Исходное видео сменилось. Нажмите ещё раз.');
+            if(!active())throw Error('err_video_changed');
             const independent=await ISSRecorder.mirror(video);
             if(independent){
               ownMedia.add(independent.video);
               try{
-                notify('Сохранение в отдельном плеере…',true);
-                blob=await ISSRecorder.record(independent.video,{active:()=>independent.video.isConnected,earlyStop:false,progress:n=>notify('Сохранение видео: '+n+'%.',true)});
+                notify('independent_player',true);
+                blob=await ISSRecorder.record(independent.video,{active:()=>independent.video.isConnected,earlyStop:false,progress:n=>notify('record_progress',true,[String(n)])});
               }finally{independent.dispose();}
             }else{
-              if(!active())throw Error('Instagram автоматически сменил видео. Нажмите ещё раз.');
-              notify('Сохранение видео: не переключайте историю…',true);
-              blob=await ISSRecorder.record(video,{active,progress:n=>notify('Сохранение видео: '+n+'%. Не переключайте историю.',true)});
+              if(!active())throw Error('err_auto_changed');
+              notify('record_wait',true);
+              blob=await ISSRecorder.record(video,{active,progress:n=>notify('record_progress_wait',true,[String(n)])});
             }
           }
-        notify('Сохранение файла…',true);
+        notify('saving_file',true);
         await ISSRecorder.send(blob,meta,msg=>chrome.runtime.sendMessage(msg));
-        notify('Загрузка видео началась');return;
+        notify('video_started');return;
         }finally{if(active()&&!wasPaused&&video.paused&&video.currentTime<video.duration-.15)video.play().catch(()=>{});}
       }
-      throw new Error(source.error||'Фото недоступно.');
-    }catch(err){notify(String(err?.message||'Ошибка загрузки').slice(0,200));}finally{if(directVideo&&!directWasPaused&&story()?.key===s.key&&directVideo.isConnected&&(directVideo.currentSrc||directVideo.src)===directSrc&&directVideo.paused&&directVideo.currentTime<directVideo.duration-.15)directVideo.play().catch(()=>{});busy=false;button.disabled=false;}
+      throw new Error(source.error||'err_photo_unavailable');
+    }catch(err){notify(typeof err?.message==='string'&&/^err_[a-z0-9_]{1,60}$/.test(err.message)?err.message:'err_download');}finally{if(directVideo&&!directWasPaused&&story()?.key===s.key&&directVideo.isConnected&&(directVideo.currentSrc||directVideo.src)===directSrc&&directVideo.paused&&directVideo.currentTime<directVideo.duration-.15)directVideo.play().catch(()=>{});busy=false;button.disabled=false;}
   });
   update();setInterval(update,250);window.addEventListener('resize',update);
 })();

@@ -72,7 +72,7 @@ test('highlight metadata matches current photo or video poster, not first or las
     {pk:'2222222222222222',media_type:2,image_versions2:{candidates:[{url:b,width:1080,height:1920}]},video_versions:[{url:movie,width:1080,height:1920}]}
   ]}]})};
   doc.querySelectorAll=()=>[script];class XHR{open(){}send(){}}
-  const ctx=vm.createContext({document:doc,window:{fetch:async()=>{}},XMLHttpRequest:XHR,CustomEvent:CE,URL,location:{href:'https://www.instagram.com/',origin:'https://www.instagram.com'}});
+  const ctx=vm.createContext({chrome:{i18n:{getMessage:key=>key}},document:doc,window:{fetch:async()=>{}},XMLHttpRequest:XHR,CustomEvent:CE,URL,location:{href:'https://www.instagram.com/',origin:'https://www.instagram.com'}});
   for(const file of ['security.js','story-core.js','media-cache.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../'+file),'utf8'),ctx);
   let response;doc.addEventListener('iss-media-response',e=>response=JSON.parse(e.detail));
   function get(query){response=undefined;doc.dispatchEvent(new CE('iss-media-request',{detail:JSON.stringify({...highlight,nonce:'test',...query})}));return response;}
@@ -82,10 +82,10 @@ test('highlight metadata matches current photo or video poster, not first or las
   assert.equal(get({type:'video',urls:[],posters:[a]}).entry,null);
 });
 test('content button visible for highlight URL even before media loads, hidden outside stories',()=>{
-  const button={addEventListener(){}};const status={style:{}};const shadow={querySelector:s=>s==='button'?button:status};
+  const button={setAttribute(){},addEventListener(){}};const status={style:{}};const shadow={querySelector:s=>s==='button'?button:status};
   const root={style:{},attachShadow:()=>shadow,isConnected:false};const doc={createElement:()=>root,querySelectorAll:()=>[],documentElement:{append(el){el.isConnected=true;}}};
   let tick;const location={pathname:'/stories/highlights/17960530063847316/'};
-  const ctx=vm.createContext({document:doc,window:{addEventListener(){}},location,innerWidth:1920,innerHeight:1080,URL,setInterval:f=>{tick=f;}});
+  const ctx=vm.createContext({chrome:{i18n:{getMessage:key=>key}},document:doc,window:{addEventListener(){}},location,innerWidth:1920,innerHeight:1080,URL,setInterval:f=>{tick=f;}});
   for(const file of ['security.js','story-core.js','content.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../'+file),'utf8'),ctx);
   assert.equal(root.style.display,'block');assert.equal(root.isConnected,true);
   location.pathname='/alice/';tick();assert.equal(root.style.display,'none');
@@ -147,7 +147,7 @@ test('early replacement does not save truncated or wrong story',async()=>{
   const {api,video}=recordingFixture();
   const promise=api.record(video,{active:()=>video.isConnected,progress:()=>{}});
   video.advance(.35);video.isConnected=false;
-  await assert.rejects(promise,/автоматически сменил видео/);
+  await assert.rejects(promise,/err_auto_interrupted/);
 });
 test('independent player waits for the natural ending',async()=>{
   const {api,video}=recordingFixture();
