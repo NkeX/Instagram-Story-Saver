@@ -1,0 +1,33 @@
+(function(root){
+  'use strict';
+  const username = x => typeof x === 'string' && /^[\w.]{1,30}$/.test(x) && !/^\.+$/.test(x) && !/^(highlights|stories|direct|explore|accounts|reels|p|reel|about|legal|settings|api)$/i.test(x) ? x : '';
+  const numeric = x => /^\d{1,30}$/.test(String(x??'')) ? String(x) : '';
+  function route(path) {
+    const m=/^\/stories\/([\w.]{1,30})(?:\/(\d{1,30}))?\/?$/.exec(path);
+    if(!m)return null;
+    if(m[1].toLowerCase()==='highlights')return m[2]?{kind:'highlight',groupId:m[2],id:'',username:'',key:'highlight/'+m[2]}:null;
+    const user=username(m[1]);return user?{kind:'story',groupId:'',id:m[2]||'',username:user,key:user+'/'+(m[2]||'')}:null;
+  }
+  const security=typeof module!=='undefined'&&module.exports?require('./security.js'):root.ISSSecurity;
+  function mediaUrl(raw){return security.mediaUrl(raw);}
+  function mediaKey(raw){try{const u=new URL(mediaUrl(raw));const b=u.pathname.split('/').pop();return b&&b.length>=12&&/\.(?:jpe?g|png|webp|avif|gif|mp4|webm|mov)$/i.test(b)?b:'';}catch{return '';}}
+  function sameMedia(a,b){const x=mediaUrl(a),y=mediaUrl(b);if(!x||!y)return false;if(x===y)return true;const k=mediaKey(x);return !!k&&k===mediaKey(y);}
+  function profileFromHref(raw){try{const u=new URL(raw,'https://www.instagram.com');if(u.origin!=='https://www.instagram.com')return '';const m=/^\/(?:stories\/)?([\w.]{1,30})\/?$/.exec(u.pathname);return m?username(m[1]):'';}catch{return '';}}
+  function hashId(raw){let h=2166136261;for(const c of String(raw))h=Math.imul(h^c.charCodeAt(0),16777619);return String(h>>>0);}
+  function identity(s,snapshot,result,header){
+    const owner=username(s.username)||username(result?.groupOwner)||username(result?.entry?.username)||username(header);
+    return {username:owner,id:numeric(result?.entry?.id)||numeric(s.id)||numeric(snapshot.id)||hashId((snapshot.urls||[])[0]||(snapshot.posters||[])[0]||s.key)};
+  }
+  function replyOwner(text){return username(/^(?:Reply to|Ответить(?: пользователю)?|Responder a)\s+@?([\w.]{1,30}?)(?:\.{3}|…)?$/i.exec(String(text||'').trim())?.[1]);}
+  function resolve(s, snapshot, result, header){
+    const type=snapshot.type;const entry=result?.entry;
+    // Never use a photo as a substitute for an unresolved video.
+    const src=entry?.type===type&&mediaUrl(entry.url)?mediaUrl(entry.url):snapshot.urls.map(mediaUrl).find(Boolean);
+    const owner=username(s.username)||username(result?.groupOwner)||username(entry?.username)||username(header);
+    if(!src)return {error:type==='video'?'Не найдена полная ссылка на видео. Откройте историю повторно.':'Фото ещё не загрузилось.'};
+    if(!owner)return {error:'Не удалось определить имя профиля. Откройте «Актуальное» из профиля.'};
+    return {url:src,type,username:owner,id:numeric(entry?.id)||numeric(s.id)||numeric(snapshot.id)||hashId(mediaKey(src)||src)};
+  }
+  const api={username,numeric,route,mediaUrl,mediaKey,sameMedia,profileFromHref,hashId,resolve,identity,replyOwner};
+  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ISSCore=api;
+})(globalThis);

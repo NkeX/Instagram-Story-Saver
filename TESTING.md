@@ -1,0 +1,15 @@
+# Release verification
+
+Automated: `node --test tests/*.test.cjs` (Node.js 22+). Check every bundled JavaScript file with `node --check <file>`.
+
+Manual Chrome acceptance (not yet run for 1.4.0):
+
+- Load unpacked; confirm no manifest/service-worker errors, and only the documented host/API permissions.
+- Open a normal photo story, save it and confirm the filename, image contents and subfolder. Repeat on a Highlight photo.
+- Test direct MP4, original Blob, complete MSE and original-player fallback video in regular stories and Highlights. Check duration, playback, audio and identity; repeat the same download.
+- Navigate between stories and leave Stories during saving. Confirm no wrong media is silently saved, no unexpected download on a synthetic click, and no new extension errors.
+- Use DevTools to verify CDN requests omit cookies and referrers and reject redirects and partial responses. Confirm Chrome Downloads receives a local Blob URL. Test bad MIME/HTML and oversized response via a controlled fixture (do not use other users' private data).
+- Test two tabs, simultaneous jobs, tab closure and cache release. Observe memory in Chrome Task Manager; limits are logical, not hard process RAM caps.
+- Verify audio on videos with music; confirm no audio recording permission is requested.
+
+This version was not accepted in a real browser: the test environment has `ExtensionInstallBlocklist: ["*"]` and `URLBlocklist: ["*"]`. The worker could not be started. Do not disable managed security policies to test; use a separate normal browser/profile on a machine you control.

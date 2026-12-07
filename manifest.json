@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "Instagram Story Saver",
+  "version": "1.4.0",
+  "description": "Скачивание фото и видео из открытых историй и Актуального Instagram.",
+  "permissions": [
+    "downloads",
+    "offscreen"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.instagram.com/*"
+      ],
+      "js": [
+        "security.js",
+        "story-core.js",
+        "media-cache.js",
+        "mse-cache.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://www.instagram.com/*"
+      ],
+      "js": [
+        "security.js",
+        "story-core.js",
+        "recorder.js",
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "minimum_chrome_version": "116",
+  "host_permissions": [
+    "https://*.cdninstagram.com/*",
+    "https://*.fbcdn.net/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; object-src 'none'; connect-src https://*.cdninstagram.com https://*.fbcdn.net; base-uri 'none'; frame-ancestors 'none'"
+  }
+}
