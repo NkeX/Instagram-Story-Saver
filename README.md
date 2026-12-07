@@ -16,7 +16,7 @@ A lightweight, privacy-conscious browser extension for downloading individual ph
 
 </div>
 
-> **v1.4.0 — Security Hardening (Release Candidate).** The project reports 28 passing automated tests. Live Chrome/Instagram integration testing is still pending; this version is not yet a verified stable release.
+> 
 
 ## Features
 
