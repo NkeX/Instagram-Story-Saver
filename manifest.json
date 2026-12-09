@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Instagram Story Saver",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "__MSG_description__",
   "permissions": [
     "downloads",
@@ -19,7 +19,9 @@
         "security.js",
         "story-core.js",
         "media-cache.js",
-        "mse-cache.js"
+        "mse-cache.js",
+        "post-core.js",
+        "post-cache.js"
       ],
       "run_at": "document_start",
       "world": "MAIN"
@@ -32,7 +34,9 @@
         "security.js",
         "story-core.js",
         "recorder.js",
-        "content.js"
+        "content.js",
+        "post-core.js",
+        "post-content.js"
       ],
       "run_at": "document_idle"
     }

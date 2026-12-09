@@ -10,12 +10,20 @@
   const owner=x=>typeof x==='string'&&/^[a-z0-9_.]{1,30}$/i.test(x)&&!/^[.]+$/.test(x)&&!/^highlights$/i.test(x);
   const id=x=>typeof x==='string'&&/^\d{1,30}$/.test(x);
   const type=x=>x==='image'||x==='video';
+  const postCode=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,32}$/.test(x);
+  const postIndex=x=>Number.isInteger(x)&&x>=0&&x<=20;
+  function postMeta(meta){return owner(meta?.username)&&postCode(meta?.postCode)&&postIndex(meta?.index);}
   function filename(meta,mime,now=new Date()){
+    if(meta?.postCode!==undefined){
+      if(!postMeta(meta)||!Object.hasOwn(formats,mime)||!mime.startsWith('image/'))throw Error('err_file_data');
+      const user=meta.username.replace(/^\.+|\.+$/g,'');
+      return `Instagram Posts/${user}_${meta.postCode}_${String(meta.index).padStart(2,'0')}.${formats[mime]}`;
+    }
     if(!owner(meta?.username)||!id(meta?.id)||!Object.hasOwn(formats,mime))throw Error('err_file_data');
     const user=meta.username.replace(/^\.+|\.+$/g,'');
     return `Instagram Stories/${user}_${now.toISOString().replace('T','_').replace(/:/g,'-').slice(0,19)}_${meta.id}.${formats[mime]}`;
   }
-  const safeFilename=x=>typeof x==='string'&&/^Instagram Stories\/[a-z0-9_][a-z0-9_.]{0,29}_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_\d{1,30}\.(?:jpg|png|webp|avif|gif|mp4|webm|mov)$/i.test(x);
+  const safeFilename=x=>typeof x==='string'&&(/^Instagram Stories\/[a-z0-9_][a-z0-9_.]{0,29}_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_\d{1,30}\.(?:jpg|png|webp|avif|gif|mp4|webm|mov)$/i.test(x)||/^Instagram Posts\/[a-z0-9_][a-z0-9_.]{0,29}_[A-Za-z0-9_-]{1,32}_(?:0[0-9]|1[0-9]|20)\.(?:jpg|png|webp|avif|gif)$/i.test(x));
   function sniff(b){
     const at=(p,s)=>b.length>=p+s.length&&Array.from(s).every((c,i)=>b[p+i]===c.charCodeAt(0));
     const bytes=(...a)=>b.length>=a.length&&a.every((v,i)=>b[i]===v);
@@ -54,6 +62,6 @@
     const mime=validateBytes(new Uint8Array(await blob.slice(0,256).arrayBuffer()),declared,kind);
     return blob.slice(0,blob.size,mime);
   }
-  const api={MiB,MAX_FILE,MAX_IMAGE,MAX_TOTAL,formats,mediaUrl,uuid,owner,id,type,filename,safeFilename,sniff,validateBytes,readBounded,fetchMedia};
+  const api={MiB,MAX_FILE,MAX_IMAGE,MAX_TOTAL,formats,mediaUrl,uuid,owner,id,type,postCode,postIndex,postMeta,filename,safeFilename,sniff,validateBytes,readBounded,fetchMedia};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ISSSecurity=Object.freeze(api);
 })(globalThis);

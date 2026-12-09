@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "Скачивание фото и видео из открытых историй и Актуального Instagram."
+    "message": "Скачивайте фото и видео из историй и актуального Instagram, а также фото из открытых публикаций."
   },
   "download_button": {
     "message": "Скачать текущую историю"
@@ -212,6 +212,51 @@
       "percent": {
         "content": "$1",
         "example": "50"
+      }
+    }
+  },
+  "post_one": {
+    "message": "Скачать текущее фото"
+  },
+  "post_all": {
+    "message": "Скачать все фото публикации"
+  },
+  "err_post_metadata": {
+    "message": "Данные всей карусели недоступны. Откройте публикацию заново или скачайте фото по одному."
+  },
+  "err_post_owner": {
+    "message": "Не удалось определить владельца публикации. Откройте её из профиля."
+  },
+  "err_post_changed": {
+    "message": "Публикация изменилась."
+  },
+  "post_progress": {
+    "message": "Сохранение фото $CURRENT$ из $TOTAL$…",
+    "placeholders": {
+      "current": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "post_done": {
+    "message": "Сохранено фото: $COUNT$.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "post_failed": {
+    "message": "Скачивание остановлено. Сохранено фото: $CURRENT$ из $TOTAL$.",
+    "placeholders": {
+      "current": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
       }
     }
   }

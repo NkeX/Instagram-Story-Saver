@@ -28,7 +28,7 @@ test('manifest declares English as default with localized description and no new
 test('English and Russian dictionaries contain matching keys and placeholders',()=>{
   assert.deepEqual(Object.keys(en).sort(),Object.keys(ru).sort());
   for(const key of Object.keys(en)){assert.ok(en[key].message.trim());assert.ok(ru[key].message.trim());assert.deepEqual(Object.keys(en[key].placeholders||{}),Object.keys(ru[key].placeholders||{}));}
-  for(const file of ['content.js','background.js','offscreen.js','recorder.js','security.js','story-core.js']){
+  for(const file of ['content.js','background.js','offscreen.js','recorder.js','security.js','story-core.js','post-content.js','post-core.js']){
     for(const [,key] of read(file).matchAll(/['"](err_[a-z0-9_]+)['"]/g))assert.ok(en[key]&&ru[key],`${file}: ${key}`);
     for(const [,key] of read(file).matchAll(/\b(?:notify|t)\('([a-z][a-z0-9_]+)'/g))assert.ok(en[key]&&ru[key],`${file}: ${key}`);
   }

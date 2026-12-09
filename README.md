@@ -1,14 +1,14 @@
 # Instagram Story Saver
 
-![Version](https://img.shields.io/badge/version-1.5.0-24292f) ![Chrome](https://img.shields.io/badge/Chrome-116%2B-4285F4?logo=googlechrome&logoColor=white) ![Manifest](https://img.shields.io/badge/Manifest-V3-24292f) ![JavaScript](https://img.shields.io/badge/JavaScript-vanilla-F7DF1E?logo=javascript&logoColor=black) ![Tests](https://img.shields.io/badge/tests-33%20passed-2ea44f) ![Status](https://img.shields.io/badge/status-release%20candidate-orange)
+![Version](https://img.shields.io/badge/version-1.6.0-24292f) ![Chrome](https://img.shields.io/badge/Chrome-116%2B-4285F4?logo=googlechrome&logoColor=white) ![Manifest](https://img.shields.io/badge/Manifest-V3-24292f) ![JavaScript](https://img.shields.io/badge/JavaScript-vanilla-F7DF1E?logo=javascript&logoColor=black) ![Tests](https://img.shields.io/badge/tests-42%20passed-2ea44f) ![Status](https://img.shields.io/badge/status-release%20candidate-orange)
 
-**A privacy-focused Chrome extension for saving photos and videos from Instagram Stories and Highlights, directly from the story viewer.**
+**A privacy-focused Chrome extension for saving photos and videos from Instagram Stories and Highlights, and individual or all photos from open Instagram posts.**
 
-Instagram Story Saver adds a download button to the currently open Instagram story. It saves the selected media to a dedicated folder in Chrome's configured download directory and automatically includes the Instagram profile username in the filename.
+Instagram Story Saver adds download controls to the currently open Instagram story or photo publication. It saves the selected media to a dedicated folder in Chrome's configured download directory and automatically includes the Instagram profile username in the filename.
 
 Built with vanilla JavaScript and Chrome Manifest V3, the extension runs locally without a backend, third-party processing services, analytics, or external runtime dependencies. It uses direct media downloads when possible and local video processing as a fallback for more complex playback formats.
 
-> **Release status:** v1.5.0 — Localization (Release Candidate). All 33 automated tests pass, but end-to-end testing against a live, authenticated Instagram session remains pending.
+> **Release status:** v1.6.0 — Post Photo Downloads (Release Candidate). All 42 automated tests pass, but end-to-end testing against a live, authenticated Instagram session remains pending.
 
 ## Table of contents
 
@@ -31,13 +31,14 @@ Built with vanilla JavaScript and Chrome Manifest V3, the extension runs locally
 ## Features
 
 - **Stories and Highlights:** save media from both regular stories and saved highlight collections.
-- **Photo and video support:** handle supported image formats and video containers, including MP4 and WebM.
+- **Photo and video support for Stories:** handle supported image formats and video containers, including MP4 and WebM.
+- **Post photos:** save the current photo or all photos in an open carousel, in original slide order. Videos inside posts are skipped.
 - **Integrated download button:** access the download action from the upper-right area of the story viewer without opening a separate extension popup.
 - **Current-story detection:** identify the selected media as users navigate between stories, including stories within the same highlight collection.
 - **Original media when available:** save complete CDN files or original Blob data without re-encoding when validation succeeds.
 - **Video fallback:** process available MediaSource segments or capture the active video player's media stream locally when an original file cannot be retrieved.
 - **Automatic file naming:** include the profile username, UTC timestamp, and story identifier in the filename.
-- **Organized downloads:** save files in a dedicated `Instagram Stories` subfolder and avoid overwriting existing files.
+- **Organized downloads:** save files in dedicated `Instagram Stories` and `Instagram Posts` subfolders and avoid overwriting existing files.
 - **Security hardening:** validate download URLs, message senders, media types, file signatures, filenames, and resource limits.
 - **Local processing:** no separate server, account registration, API key, npm installation, or build step.
 
@@ -48,7 +49,7 @@ Built with vanilla JavaScript and Chrome Manifest V3, the extension runs locally
 | Requirement | Details |
 | --- | --- |
 | Browser | Google Chrome 116 or later |
-| Instagram | An existing browser session with access to the selected story |
+| Instagram | An existing browser session with access to the selected story or post |
 | Runtime dependencies | None |
 | Node.js | 22 or later, only for development and automated tests |
 
@@ -93,6 +94,15 @@ https://www.instagram.com/stories/username/123456789/
 https://www.instagram.com/stories/highlights/17900000000000000/
 ```
 
+### Photo posts and carousels
+
+1. Open a photo publication from a profile or its permalink (`/p/SHORTCODE/`, including `/username/p/SHORTCODE/`). The controls appear over the media, not on profile grid thumbnails.
+2. Click **Download current photo** to save the selected image. In a recognized carousel, use **Download all photos in this post** to save every photo as a separate file.
+3. Keep the publication open until the batch finishes. Each photo is validated and downloaded sequentially in slide order. Video slides are skipped, not saved as thumbnails. No ZIP is created.
+4. Check `Instagram Posts` in Chrome's downloads folder. If an item fails validation or the post changes, the batch stops and reports how many photos were saved; previous successful downloads remain.
+
+Batch mode requires complete carousel metadata already received by Instagram and a match to the currently visible media. It supports up to 20 slides per publication. If the full list is unavailable, reopen the post or download photos individually; the extension will not silently treat an incomplete list as a complete carousel. A single-photo download may use the currently displayed CDN image when higher-resolution metadata is not available. The feature does not download the entire profile or videos from posts/Reels.
+
 ### Language support
 
 The extension automatically uses Chrome’s UI locale via the built-in `chrome.i18n` API. English (`en`) and Russian (`ru`) are supported; unsupported locales fall back to English. Tooltips, accessible button labels, download status, recording progress and error messages are localized, as is the extension description. No language detection service or extra permission is used. Change Chrome’s display language and restart Chrome if needed, then reload the Instagram page. Instagram’s own language setting does not control the extension’s language. The download folder and filename format remain unchanged.
@@ -105,10 +115,14 @@ Files are stored relative to Chrome's configured download directory. The subfold
 
 ```text
 Downloads/
-└── Instagram Stories/
-    ├── example_user_2026-12-07_10-15-30_123456789.jpg
-    ├── example_user_2026-12-07_10-16-05_123456790.mp4
-    └── another_profile_2026-12-07_10-17-12_123456791.webm
+├── Instagram Stories/
+│   ├── example_user_2026-12-07_10-15-30_123456789.jpg
+│   ├── example_user_2026-12-07_10-16-05_123456790.mp4
+│   └── another_profile_2026-12-07_10-17-12_123456791.webm
+└── Instagram Posts/
+    ├── example_user_AbC123_01.jpg
+    ├── example_user_AbC123_02.jpg
+    └── example_user_AbC123_03.jpg
 ```
 
 Filename pattern:
@@ -125,6 +139,8 @@ username_YYYY-MM-DD_HH-mm-ss_ID.ext
 | `ext` | Extension derived from the validated media format |
 
 A highlight collection ID is not treated as an individual story ID. When a filename already exists, Chrome assigns a unique name rather than overwriting the existing file. If the owner cannot be identified, the extension reports an error instead of using an invented username.
+
+Post filenames follow `username_SHORTCODE_NN.ext`, where `NN` is the original slide position (01–20). Skipped video slides leave gaps. Single-photo fallback uses 01 when a carousel is not detected, or 00 when a carousel is detected but its current position is unknown. Repeated downloads use Chrome's unique-name handling. File extensions reflect the validated format.
 
 Chrome download preferences and browser policies may affect the final download experience.
 
@@ -165,6 +181,8 @@ flowchart TD
 
 ### Media detection
 
+For posts, `post-cache.js` observes supported carousel metadata on profile and post routes, retaining only bounded media records. `post-content.js` identifies the visible photo in the open publication and matches it to the carousel record before starting an ordered batch. Each photo passes the same offscreen validation pipeline as a story photo.
+
 Early MAIN-world scripts observe relevant metadata and MediaSource buffers already received by the Instagram page. An isolated content script identifies the active story, resolves the media source and profile name, and handles the download button. The MAIN-world scripts have no privileged extension API access.
 
 ### Direct downloads
@@ -201,6 +219,8 @@ Version 1.4.0 introduces a dedicated security-hardening layer. Its design reduce
 | Concurrent offscreen jobs | 2 |
 | Active jobs per tab | 1 |
 | MediaSource cache per page | 64 MiB |
+| Post metadata cache per page | 24 carousels / 4 MiB logical serialized data |
+| Post batch limit | 20 slides; one photo at a time |
 | Direct fetch timeout | 25 seconds |
 | Maximum recording duration | 180 seconds |
 
@@ -212,7 +232,7 @@ See [SECURITY.md](SECURITY.md) for the threat model, remaining risks, and respon
 
 ## Privacy
 
-Instagram Story Saver processes the selected story's media, username, identifier, and relevant already received Instagram metadata and media buffers. Temporary data is held in bounded in-memory caches to support the current story.
+Instagram Story Saver processes the selected story or post media, username, identifier, and relevant already received Instagram metadata and media buffers. Bounded in-memory carousel metadata may be observed while viewing a profile or post so it is available when a publication is opened. No profile-wide downloading or persistent metadata storage is performed.
 
 The extension does not intentionally collect passwords, read cookies or account tokens, collect analytics, store browsing history, or send media to third-party processing services. Direct media retrieval contacts the original Meta CDN hosts. Signed media URLs are not intentionally persisted by the extension. Chrome may independently retain download history, logs, or other browser-managed data.
 
@@ -230,9 +250,9 @@ The extension uses two Chrome API permissions and scoped website access:
 | `offscreen` | Fetch, validate, and assemble media Blobs outside the service worker |
 | `https://*.cdninstagram.com/*` | Retrieve and validate media from Instagram CDN hosts |
 | `https://*.fbcdn.net/*` | Retrieve and validate media from Meta CDN hosts |
-| Content scripts on `https://www.instagram.com/*` | Detect stories and initialize early media hooks, including during single-page navigation |
+| Content scripts on `https://www.instagram.com/*` | Detect stories and open posts and initialize early media hooks, including during single-page navigation |
 
-The Instagram content-script match covers the entire Instagram website so the early hooks are available before entering the story viewer. This is broader than a story-only route, but the download action is restricted to supported Stories routes.
+The Instagram content-script match covers the entire Instagram website so the early hooks are available before entering the story viewer. This is broader than a story-only route, but download actions are restricted to supported Stories and post permalink routes.
 
 The two CDN host permissions were introduced in v1.4.0 to validate files before saving them. The extension does not request `cookies`, `tabs`, `webRequest`, `debugger`, `<all_urls>`, camera, or microphone permissions. These permission choices reduce exposure but do not make a browser extension inherently risk-free.
 
@@ -245,6 +265,9 @@ Instagram-Story-Saver/
 ├── content.js             # Story viewer UI and user interaction
 ├── security.js            # URL, payload, format and filename validation
 ├── story-core.js          # Story route, media and profile resolution
+├── post-core.js           # Post routes, carousel validation and ordered plans
+├── post-cache.js          # Bounded MAIN-world carousel metadata cache
+├── post-content.js        # Isolated post UI and sequential photo downloads
 ├── media-cache.js         # Bounded MAIN-world metadata cache
 ├── mse-cache.js           # Bounded MAIN-world MediaSource segment cache
 ├── recorder.js            # Local video processing and recording
@@ -256,7 +279,8 @@ Instagram-Story-Saver/
 ├── tests/
 │   ├── core.test.cjs      # Functional regression tests
 │   ├── security.test.cjs  # Security-focused tests
-│   └── i18n.test.cjs      # Localization tests
+│   ├── i18n.test.cjs      # Localization tests
+│   └── posts.test.cjs     # Post and carousel tests
 ├── README.md
 ├── CHANGELOG.md
 ├── SECURITY.md
@@ -294,6 +318,7 @@ Run each suite independently:
 node --test tests/core.test.cjs
 node --test tests/security.test.cjs
 node --test tests/i18n.test.cjs
+node --test tests/posts.test.cjs
 ```
 
 ### Current verification status
@@ -303,11 +328,12 @@ node --test tests/i18n.test.cjs
 | Functional regression tests | 16 passed |
 | Security-focused tests | 12 passed |
 | Localization tests | 5 passed |
-| Total automated tests | **33 passed, 0 failed** |
-| Live Chrome / Instagram integration | Not verified for v1.5.0 |
+| Post and carousel tests | 9 passed |
+| Total automated tests | **42 passed, 0 failed** |
+| Live Chrome / Instagram integration | Not verified for v1.6.0 |
 | Independent security audit | Not performed |
 
-The browser integration test for v1.4.0 was blocked by managed browser policies in the development environment. Version 1.5.0 has not been tested end-to-end in Chrome; locale behavior is covered by mocked API tests. The automated tests do not establish that every Instagram video can be downloaded or that all runtime message paths work in a live browser.
+The browser integration test for v1.4.0 was blocked by managed browser policies in the development environment. Version 1.6.0 has not been tested end-to-end in Chrome; post UI, offscreen behavior and locale selection are covered by mocked fixtures and API tests. The automated tests do not establish that every Instagram video can be downloaded or that all runtime message paths work in a live browser.
 
 Before marking the release stable, follow [TESTING.md](TESTING.md) to verify normal stories, Highlights, all available video fallback paths, audio, filenames, download locations, navigation, security controls, and resource cleanup in a supported Chrome installation.
 
@@ -315,7 +341,8 @@ Before marking the release stable, follow [TESTING.md](TESTING.md) to verify nor
 
 | Problem | Suggested action |
 | --- | --- |
-| Download button is missing | Check that the extension is enabled and hard-refresh Instagram. Open a supported story or highlight route. |
+| Download button is missing | Check that the extension is enabled and hard-refresh Instagram. Open a supported story, highlight or photo post permalink. |
+| All photos button is missing or fails | Open the actual publication, not the profile grid; reopen it to load carousel metadata, or download photos individually. |
 | A photo cannot be saved | Wait for the full media to load. Reopen the story; the CDN response may have been rejected by validation. |
 | A video has no direct URL | Allow the local video fallback to complete without switching stories. |
 | The story changes during recording | Reopen the original story and try again. Instagram may automatically advance or replace its player. |
@@ -332,13 +359,13 @@ For reproducible bugs, inspect the extension card and its service-worker console
 - Stricter security validation may reject legitimate files, URL variants, redirects, partial responses, or unsupported media formats.
 - The MediaSource mirror requires sufficient compatible buffered segments. The original-player fallback can fail if Instagram replaces the media element during recording.
 - Local video recording may re-encode the source and may not preserve the original bitrate, codec, frame timing, or audio. The original-player fallback may stop up to 120 ms before the end.
-- No batch downloading, background profile harvesting, private-content access bypass, or DRM circumvention is provided.
+- Batch downloading is limited to photos in one open carousel (up to 20 slides); complete metadata must be available. Post videos, Reels, entire-profile downloads, background harvesting, private-content access bypass, and DRM circumvention are not supported.
 - Only Chrome 116+ is currently targeted; other Chromium browsers and operating systems have not been independently verified.
 - The extension is a release candidate. Full live-browser verification is still required.
 
 ## Contributing
 
-Bug reports and technical feedback are welcome. For a useful report, include the extension and Chrome versions, the story type (regular Story or Highlight), whether the media is an image or video, expected behavior, actual behavior, and relevant sanitized error messages.
+Bug reports and technical feedback are welcome. For a useful report, include the extension and Chrome versions, the media context (Story, Highlight, single post or carousel), whether the media is an image or video, expected behavior, actual behavior, and relevant sanitized error messages.
 
 For security-sensitive findings, follow [SECURITY.md](SECURITY.md) and report privately to the repository owner. Do not include passwords, cookies, signed CDN URLs, or other users' private media in public issues.
 

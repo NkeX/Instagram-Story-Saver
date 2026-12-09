@@ -2,11 +2,11 @@
 const S=globalThis.ISSSecurity,jobs=new Map(),lastStart=new Map();let total=0;
 function remove(key){const j=jobs.get(key);if(!j)return;if(j.url)URL.revokeObjectURL(j.url);clearTimeout(j.timer);total-=j.reserved;jobs.delete(key);}
 function begin(m,reserved){
-  if(!Number.isInteger(m.tabId)||m.tabId<0||typeof m.key!=='string'||m.key.length>100||!m.key.startsWith(m.tabId+':')||!S.owner(m.username)||!S.id(m.id))throw Error('err_session');
+  if(!Number.isInteger(m.tabId)||m.tabId<0||typeof m.key!=='string'||m.key.length>100||!m.key.startsWith(m.tabId+':')||!(m.action==='download-post-photo'?S.postMeta(m):S.owner(m.username)&&S.id(m.id)))throw Error('err_session');
   if(jobs.has(m.key)||jobs.size>=2||total+reserved>S.MAX_TOTAL||[...jobs.values()].some(j=>j.tabId===m.tabId))throw Error('err_busy');
   const now=Date.now();for(const [tab,t] of lastStart)if(now-t>60000)lastStart.delete(tab);
   if(now-(lastStart.get(m.tabId)||0)<1000||lastStart.size>=128&&!lastStart.has(m.tabId))throw Error('err_rate');
-  lastStart.set(m.tabId,now);const j={tabId:m.tabId,username:m.username,id:m.id,mime:m.mime,chunks:[],size:0,reserved,busy:false,timer:setTimeout(()=>remove(m.key),300000)};jobs.set(m.key,j);total+=reserved;return j;
+  lastStart.set(m.tabId,now);const j={tabId:m.tabId,username:m.username,id:m.id,postCode:m.postCode,index:m.index,mime:m.mime,chunks:[],size:0,reserved,busy:false,timer:setTimeout(()=>remove(m.key),300000)};jobs.set(m.key,j);total+=reserved;return j;
 }
 async function finish(key,j,blob){
   if(jobs.get(key)!==j||j.url)throw Error('err_session_expired');
@@ -18,8 +18,8 @@ async function finish(key,j,blob){
 }
 async function dispatch(m){
   const k=m.key;let j=jobs.get(k);
-  if(m.action==='download-story'){
-    if(!S.mediaUrl(m.url)||!S.type(m.type))throw Error('err_invalid_media');
+  if(m.action==='download-story'||m.action==='download-post-photo'){
+    if(!S.mediaUrl(m.url)||!S.type(m.type)||m.action==='download-post-photo'&&(m.type!=='image'||!S.postMeta(m)))throw Error('err_invalid_media');
     j=begin(m,m.type==='image'?S.MAX_IMAGE:S.MAX_FILE);j.busy=true;
     try{return await finish(k,j,await S.fetchMedia(m.url,m.type));}catch(e){remove(k);throw e;}
   }

@@ -1,6 +1,6 @@
 {
   "description": {
-    "message": "Save photos and videos from open Instagram Stories and Highlights."
+    "message": "Save photos and videos from Instagram Stories and Highlights, and photos from open posts."
   },
   "download_button": {
     "message": "Download current story"
@@ -212,6 +212,51 @@
       "percent": {
         "content": "$1",
         "example": "50"
+      }
+    }
+  },
+  "post_one": {
+    "message": "Download current photo"
+  },
+  "post_all": {
+    "message": "Download all photos in this post"
+  },
+  "err_post_metadata": {
+    "message": "Full carousel data is unavailable. Reopen the post or download each photo separately."
+  },
+  "err_post_owner": {
+    "message": "Could not identify the post owner. Open the post from its profile."
+  },
+  "err_post_changed": {
+    "message": "The post changed."
+  },
+  "post_progress": {
+    "message": "Saving photo $CURRENT$ of $TOTAL$…",
+    "placeholders": {
+      "current": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "post_done": {
+    "message": "Photos saved: $COUNT$.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "post_failed": {
+    "message": "Stopped. Photos saved: $CURRENT$ of $TOTAL$.",
+    "placeholders": {
+      "current": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
       }
     }
   }

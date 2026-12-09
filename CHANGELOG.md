@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.0 — Post Photo Downloads (release candidate)
+
+- Add single-photo downloads and ordered photo-only carousel batches from open publication permalinks.
+- Save each image separately under `Instagram Posts` with username, post shortcode and slide index.
+- Add bounded carousel metadata observation and validate the currently visible slide; stop on missing metadata, navigation or failed download.
+- Preserve Stories, Highlights, video fallback, English/Russian localization and all existing permissions and validation.
+- Add nine post tests (42 total). Live Chrome/Instagram acceptance remains pending.
+
 ## 1.5.0 — Localization (release candidate)
 
 - Add automatic Chrome UI locale selection with English and Russian message catalogs and English fallback.
