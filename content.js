@@ -89,32 +89,45 @@
   function cached(s,snap,header){
     const nonce=crypto.randomUUID();let result=null;
     function listener(e){try{if(typeof e.detail!=='string'||e.detail.length>12000)return;const r=JSON.parse(e.detail);if(r.nonce!==nonce||result)return;
-      const entry=r.entry;const clean=entry&&S.id(entry.id)&&S.type(entry.type)&&entry.type===snap.type&&S.mediaUrl(entry.url)&&(!entry.username||S.owner(entry.username))?{id:entry.id,type:entry.type,url:S.mediaUrl(entry.url),username:entry.username||''}:null;
+      const entry=r.entry;const clean=entry&&S.id(entry.id)&&S.type(entry.type)&&(entry.type===snap.type||C.verifiedStill(s,snap,entry))&&S.mediaUrl(entry.url)&&(!entry.username||S.owner(entry.username))?{id:entry.id,type:entry.type,url:S.mediaUrl(entry.url),username:entry.username||'',confirmedStill:entry.confirmedStill===true,matchedPoster:S.mediaUrl(entry.matchedPoster)||''}:null;
       const groupOwner=S.owner(r.groupOwner)?r.groupOwner:'';
       const known=s.username||header;
       if(known&&((clean?.username&&clean.username.toLowerCase()!==known.toLowerCase())||(groupOwner&&groupOwner.toLowerCase()!==known.toLowerCase())))return;
-      result={entry:clean,groupOwner};}catch{}}
+      const p=r.photo;const photo=p&&S.id(p.id)&&S.mediaUrl(p.url)&&(!p.username||S.owner(p.username))&&(!known||!p.username||p.username.toLowerCase()===known.toLowerCase())?{id:p.id,url:S.mediaUrl(p.url),username:p.username||''}:null;
+      result={entry:clean,groupOwner,photo};}catch{}}
     document.addEventListener('iss-media-response',listener);
-    try{document.dispatchEvent(new CustomEvent('iss-media-request',{detail:JSON.stringify({...s,...snap,id:s.id||snap.id,username:s.username||'',nonce})}));}finally{document.removeEventListener('iss-media-response',listener);}
+    try{document.dispatchEvent(new CustomEvent('iss-media-request',{detail:JSON.stringify({...s,...snap,id:s.id||snap.id,username:s.username||'',allowStill:true,nonce})}));}finally{document.removeEventListener('iss-media-response',listener);}
     return result;
   }
   for(const name of ['pointerdown','pointerup','mousedown','mouseup','dblclick'])button.addEventListener(name,e=>e.stopPropagation());
   button.addEventListener('click',async e=>{
     e.preventDefault();e.stopPropagation();if(!e.isTrusted||busy)return;
-    const s=story();const m=visibleMedia();if(!s)return;if(!m){notify('story_loading');return;}
+    const pagePath=location.pathname;const s=C.route(pagePath);const m=visibleMedia();if(!s)return;if(!m){notify('story_loading');return;}
     busy=true;button.disabled=true;
-    let directVideo, directWasPaused, directSrc;
+    let directVideo, directWasPaused, directSrc, diag={version:'1.6.5',route:s.kind,media:m.type,phase:'metadata'};let canPhoto=false;
+    const send=async msg=>{const r=await chrome.runtime.sendMessage({...msg,pagePath});if(r?.error==='err_sender'&&/^(extension|frame|tab|document|origin|url|tab_origin|route)$/.test(r.senderReason||''))diag.senderReason=r.senderReason;return r;};
     try{
       const snap=snapshot(m),header=headerOwner(m);
-      const info=cached(s,snap,header),source=C.resolve(s,snap,info,header);
+      const info=cached(s,snap,header),photo=C.explicitPhoto(s,snap,info,header);
+      canPhoto=m.type==='video'&&!photo.error;
+      const source=e.shiftKey&&m.type==='video'?photo:C.resolve(s,snap,info,header);
+      Object.assign(diag,{metadata:!!info?.entry,confirmedStill:!!info?.entry?.confirmedStill,posterAvailable:canPhoto,srcKind:snap.urls.some(u=>u.startsWith('blob:'))?'blob':snap.urls.some(S.mediaUrl)?'cdn':'other',direct:!source.error});
+      if(e.shiftKey&&m.type==='video'&&source.error){
+        const meta=C.identity(s,snap,info,header);if(!meta.username)throw Error('err_owner');
+        const src=m.el.currentSrc||m.el.src;diag.phase='still-frame';
+        const blob=await ISSRecorder.stillFrame(m.el);
+        if(story()?.key!==s.key||!m.el.isConnected||(m.el.currentSrc||m.el.src)!==src)throw Error('err_story_changed');
+        await ISSRecorder.send(blob,meta,send,stage=>diag.transfer=stage);notify('frame_saved');return;
+      }
       if(!source.error){
         const current=visibleMedia();
         if(story()?.key!==s.key||!current||current.el!==m.el||JSON.stringify(snapshot(current))!==JSON.stringify(snap))throw Error('err_story_changed');
         if(m.type==='video'){directVideo=m.el;directWasPaused=directVideo.paused;directSrc=directVideo.currentSrc||directVideo.src;directVideo.pause();}
-        notify('checking_file',true);
-        const result=await chrome.runtime.sendMessage({action:'download-story',...source}).catch(()=>({ok:false}));
-        if(result?.ok){notify('download_started');return;}
-        if(m.type!=='video')throw Error(result?.error||'err_photo_validation');
+        diag.phase='direct';notify('checking_file',true);
+        const result=await send({action:'download-story',...source}).catch(()=>({ok:false}));
+        if(result?.ok){if(source.type==='image'&&m.type==='video')notify(e.shiftKey?'poster_saved':'musical_photo_saved');else notify('download_started');return;}
+        diag.directError=typeof result?.error==='string'&&/^err_[a-z0-9_]{1,60}$/.test(result.error)?result.error:'err_download';
+        if(source.type==='image'||m.type!=='video')throw Error(result?.error||'err_photo_validation');
         // If a CDN response is rejected, video may still be saved from the visible player.
         await new Promise(resolve=>setTimeout(resolve,1100));
         if(story()?.key!==s.key||!m.el.isConnected||JSON.stringify(snapshot(m))!==JSON.stringify(snap))throw Error('err_story_changed');
@@ -129,30 +142,30 @@
         // Pause immediately, before the asynchronous Blob lookup, to avoid advancing meanwhile.
         video.pause();
         try{
-          notify('find_video',true);
-          let blob=await ISSRecorder.originalBlob(video);
-          if(!blob){
-            if(!active())throw Error('err_video_changed');
-            const independent=await ISSRecorder.mirror(video);
-            if(independent){
-              ownMedia.add(independent.video);
-              try{
-                notify('independent_player',true);
-                blob=await ISSRecorder.record(independent.video,{active:()=>independent.video.isConnected,earlyStop:false,progress:n=>notify('record_progress',true,[String(n)])});
-              }finally{independent.dispose();}
-            }else{
+          diag.phase='mirror';notify('find_video',true);
+          let blob;const independent=await ISSRecorder.mirror(video);diag.mirror=!!independent;
+          if(independent){
+            ownMedia.add(independent.video);
+            try{
+              diag.phase='mirror-stable';notify('independent_player',true);
+              blob=await ISSRecorder.record(independent.video,{active:()=>independent.video.isConnected,earlyStop:false,stable:true,diagnostic:d=>diag.record=d,progress:n=>notify('record_progress',true,[String(n)])});
+            }finally{independent.dispose();}
+          }else{
+            if(!active())throw Error('err_auto_changed');
+            diag.phase='blob';blob=await ISSRecorder.originalBlob(video);
+            if(!blob){
               if(!active())throw Error('err_auto_changed');
-              notify('record_wait',true);
-              blob=await ISSRecorder.record(video,{active,progress:n=>notify('record_progress_wait',true,[String(n)])});
+              diag.phase='live-canvas';notify('record_wait',true);
+              blob=await ISSRecorder.record(video,{active,liveCanvas:true,diagnostic:d=>diag.record=d,progress:n=>notify('record_progress_wait',true,[String(n)])});
             }
           }
-        notify('saving_file',true);
-        await ISSRecorder.send(blob,meta,msg=>chrome.runtime.sendMessage(msg));
-        notify('video_started');return;
+        diag.phase='save';notify('saving_file',true);
+        await ISSRecorder.send(blob,meta,send,stage=>diag.transfer=stage);
+        notify(diag.record?.mode==='live-canvas'&&!diag.record.tracks.some(t=>t.kind==='audio')?'video_no_audio':'video_started');return;
         }finally{if(active()&&!wasPaused&&video.paused&&video.currentTime<video.duration-.15)video.play().catch(()=>{});}
       }
       throw new Error(source.error||'err_photo_unavailable');
-    }catch(err){notify(typeof err?.message==='string'&&/^err_[a-z0-9_]{1,60}$/.test(err.message)?err.message:'err_download');}finally{if(directVideo&&!directWasPaused&&story()?.key===s.key&&directVideo.isConnected&&(directVideo.currentSrc||directVideo.src)===directSrc&&directVideo.paused&&directVideo.currentTime<directVideo.duration-.15)directVideo.play().catch(()=>{});busy=false;button.disabled=false;}
+    }catch(err){const code=typeof err?.message==='string'&&/^err_[a-z0-9_]{1,60}$/.test(err.message)?err.message:'err_download';console.warn('[ISS diagnostic]',JSON.stringify({...diag,error:code}));notify(code);if(m.type==='video'&&!e.shiftKey){status.textContent+=' '+t('poster_hint');button.title=t('download_button')+' — '+t('poster_hint');}}finally{if(directVideo&&!directWasPaused&&story()?.key===s.key&&directVideo.isConnected&&(directVideo.currentSrc||directVideo.src)===directSrc&&directVideo.paused&&directVideo.currentTime<directVideo.duration-.15)directVideo.play().catch(()=>{});busy=false;button.disabled=false;}
   });
   update();setInterval(update,250);window.addEventListener('resize',update);
 })();

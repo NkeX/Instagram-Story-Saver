@@ -259,5 +259,32 @@
         "content": "$2"
       }
     }
+  },
+  "musical_photo_saved": {
+    "message": "Original photo download started (without music)."
+  },
+  "poster_hint": {
+    "message": "Shift-click to save an available photo or current video frame only."
+  },
+  "poster_saved": {
+    "message": "Still image download started (no audio)."
+  },
+  "err_poster_unavailable": {
+    "message": "No matching still image is available."
+  },
+  "err_frame_capture": {
+    "message": "The current video frame could not be captured safely."
+  },
+  "frame_saved": {
+    "message": "Current video frame download started (PNG, no audio)."
+  },
+  "err_sender": {
+    "message": "The extension rejected the message sender. Reload the extension and Instagram; check the ISS diagnostic if it persists."
+  },
+  "err_message_channel": {
+    "message": "The extension message channel is unavailable. Reload the extension and Instagram."
+  },
+  "video_no_audio": {
+    "message": "Video download started (audio unavailable)."
   }
 }

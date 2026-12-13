@@ -120,9 +120,10 @@ test('recording transfer uses bounded chunks and preserves filename metadata',as
 });
 
 function recordingFixture(){
+  let instance;
   class Recorder{
     static isTypeSupported(){return true;}
-    constructor(){this.state='inactive';this.mimeType='video/webm';}
+    constructor(){this.state='inactive';this.mimeType='video/webm';instance=this;}
     start(){this.state='recording';}
     stop(){this.state='inactive';queueMicrotask(()=>{this.ondataavailable({data:new Blob(['fixture'])});this.onstop();});}
   }
@@ -135,7 +136,7 @@ function recordingFixture(){
   }
   const ctx=vm.createContext({Blob,MediaRecorder:Recorder,performance,setInterval,clearInterval,setTimeout,clearTimeout});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../recorder.js'),'utf8'),ctx);
-  return {api:ctx.ISSRecorder,video:new Video()};
+  return {api:ctx.ISSRecorder,video:new Video(),getRecorder:()=>instance};
 }
 test('near-complete recording stops before automatic story replacement',async()=>{
   const {api,video}=recordingFixture();
@@ -155,4 +156,119 @@ test('independent player waits for the natural ending',async()=>{
   video.advance(.99);assert.equal(video.paused,false);
   video.currentTime=1;video.ended=true;video.dispatchEvent(new Event('ended'));
   assert.equal((await promise).size,7);
+});
+
+test('native recorder stop before final timeupdate accepts a completed pinned video',async()=>{
+  const {api,video,getRecorder}=recordingFixture();
+  const promise=api.record(video,{active:()=>video.isConnected,progress:()=>{},earlyStop:false});
+  video.advance(.9);video.currentTime=1;video.ended=true;
+  video.played={length:1,start:()=>0,end:()=>1};
+  getRecorder().stop();
+  assert.equal((await promise).size,7);
+});
+test('native recorder stop midway rejects incomplete media',async()=>{
+  const {api,video,getRecorder}=recordingFixture();
+  const promise=api.record(video,{active:()=>video.isConnected,progress:()=>{},earlyStop:false});
+  video.advance(.4);getRecorder().stop();
+  await assert.rejects(promise,/err_record_interrupted/);
+});
+test('native recorder stop after discontinuous seek cannot pass final-time reconciliation',async()=>{
+  const {api,video,getRecorder}=recordingFixture();
+  const promise=api.record(video,{active:()=>video.isConnected,progress:()=>{},earlyStop:false});
+  video.advance(.4);video.currentTime=1;video.ended=true;
+  video.played={length:2,start:i=>i===0?0:.9,end:i=>i===0?.4:1};getRecorder().stop();
+  await assert.rejects(promise,/err_record_interrupted/);
+});
+test('native recorder stop cannot reconcile time from a replaced player',async()=>{
+  const {api,video,getRecorder}=recordingFixture();
+  const promise=api.record(video,{active:()=>video.isConnected,progress:()=>{},earlyStop:false});
+  video.advance(.4);video.isConnected=false;video.currentTime=1;video.ended=true;getRecorder().stop();
+  await assert.rejects(promise,/err_record_interrupted/);
+});
+test('explicit musical photo metadata resolves original photo rather than recording a video',()=>{
+  const route=C.route('/stories/alice/123/');const snap={type:'video',urls:['blob:https://www.instagram.com/abc'],posters:[a]};
+  const entry={id:'123',type:'image',confirmedStill:true,url:a,username:'alice'};
+  assert.equal(C.resolve(route,snap,{entry},'alice').type,'image');
+  assert.equal(C.resolve(route,snap,{entry:{...entry,confirmedStill:false}},'alice').error,'err_no_video_url');
+  assert.equal(C.resolve(route,snap,{entry:{...entry,id:'124'}},'alice').error,'err_no_video_url');
+  assert.equal(C.resolve(highlight,snap,{entry:{...entry,matchedPoster:a}},'alice').type,'image');
+  assert.equal(C.resolve(highlight,snap,{entry:{...entry,matchedPoster:b}},'alice').error,'err_no_video_url');
+});
+test('media cache identifies explicit photos rendered as video, but never substitutes generic thumbnails',()=>{
+  class CE extends Event{constructor(type,options){super(type);this.detail=options.detail;}}
+  const doc=new EventTarget();const script={textContent:JSON.stringify({items:[
+    {pk:'123',user:{username:'alice'},media_type:1,image_versions2:{candidates:[{url:a}]}},
+    {pk:'124',user:{username:'alice'},image_versions2:{candidates:[{url:b}]}},
+    {pk:'125',user:{username:'alice'},media_type:2,image_versions2:{candidates:[{url:a}]},video_versions:[{url:movie}]}
+  ]})};doc.querySelectorAll=()=>[script];class XHR{open(){}send(){}}
+  const ctx=vm.createContext({document:doc,window:{fetch:async()=>{}},XMLHttpRequest:XHR,CustomEvent:CE,URL,location:{href:'https://www.instagram.com/stories/alice/123/',origin:'https://www.instagram.com'}});
+  for(const file of ['security.js','story-core.js','media-cache.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../'+file),'utf8'),ctx);
+  let response;doc.addEventListener('iss-media-response',e=>response=JSON.parse(e.detail));
+  const get=(id,poster,allowStill=true)=>{doc.dispatchEvent(new CE('iss-media-request',{detail:JSON.stringify({id,username:'alice',nonce:'test',type:'video',posters:poster?[poster]:[],allowStill})}));return response.entry;};
+  assert.equal(get('123',null).confirmedStill,true);assert.equal(get('123',a).type,'image');assert.equal(get('123',null,false),null);
+  assert.equal(get('124',b),null);assert.equal(get('125',a).type,'video');
+  assert.equal(get('',a).type,'video');assert.equal(get('999',b),null);
+});
+
+test('prefetched reel metadata survives navigation, excludes unrelated post records and expires',()=>{
+  class CE extends Event {constructor(type,options){super(type);this.detail=options.detail;}}
+  const doc=new EventTarget();doc.querySelectorAll=()=>[];
+  class XHR extends EventTarget{open(){}send(){}getResponseHeader(){return '1000';}}
+  const loc={href:'https://www.instagram.com/alice/',pathname:'/alice/',origin:'https://www.instagram.com'};
+  let now=1000;const ctx=vm.createContext({document:doc,window:{fetch:async()=>{}},XMLHttpRequest:XHR,CustomEvent:CE,URL,location:loc,Date:{now:()=>now}});
+  for(const file of ['security.js','story-core.js','media-cache.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../'+file),'utf8'),ctx);
+  const xhr=new XHR();xhr.open('POST','/graphql/query');xhr.send();xhr.status=200;xhr.responseType='json';xhr.response={data:{reels:[{id:'555',owner:{username:'alice'},items:[{pk:'123',media_type:1,image_versions2:{candidates:[{url:a}]},video_versions:[{url:movie}]}]}],unrelated:{pk:'999',media_type:1,user:{username:'alice'},display_url:b}}};xhr.dispatchEvent(new Event('load'));
+  loc.pathname='/stories/alice/123/';let result;doc.addEventListener('iss-media-response',e=>result=JSON.parse(e.detail));
+  function get(id){doc.dispatchEvent(new CE('iss-media-request',{detail:JSON.stringify({id,username:'alice',type:'video',allowStill:true,nonce:'test'})}));return result;}
+  const hit=get('123');assert.equal(hit.entry.type,'image');assert.equal(hit.entry.confirmedStill,true);assert.equal(hit.entry.url,a);assert.equal(hit.photo.url,a);
+  assert.equal(get('999').entry,null);assert.equal(get('999').photo,null);
+  now+=120001;assert.equal(get('123').entry,null);
+});
+test('explicit still download is opt-in and uses only matching image candidates',()=>{
+  const route=C.route('/stories/alice/123/');const snap={type:'video',urls:['blob:https://www.instagram.com/abc'],posters:[a]};
+  const result={photo:{id:'123',url:b,username:'alice'}};
+  assert.equal(C.explicitPhoto(route,snap,result,'alice').url,b);
+  assert.ok(C.resolve(route,snap,result,'alice').error);
+  assert.equal(C.explicitPhoto(route,snap,{photo:{id:'124',url:b,username:'alice'}},'alice').url,a);
+  assert.equal(C.explicitPhoto(route,snap,{photo:{id:'123',url:b,username:'bob'}},'alice').url,a);
+  assert.equal(C.explicitPhoto(route,{...snap,posters:[movie]},null,'alice').error,'err_poster_unavailable');
+  assert.equal(C.explicitPhoto(highlight,{...snap,posters:[]},null,'').error,'err_owner');
+});
+test('recorder uses a fixed track set rather than mutable captureStream topology',async()=>{
+  let recStream;
+  const tracks=[{kind:'video',stop(){}},{kind:'audio',stop(){}}];
+  class StableStream{constructor(t){this.tracks=[...t];}}
+  class Recorder{static isTypeSupported(){return true;}constructor(s){recStream=s;this.state='inactive';this.mimeType='video/webm';}start(){this.state='recording';}stop(){this.state='inactive';queueMicrotask(()=>{this.ondataavailable({data:new Blob(['ok'])});this.onstop();});}}
+  class Video extends EventTarget{duration=1;currentTime=0;paused=false;playbackRate=1;loop=false;seeking=false;readyState=4;isConnected=true;pause(){this.paused=true;}async play(){this.paused=false;}captureStream(){return {getVideoTracks:()=>[tracks[0]],getTracks:()=>tracks};}}
+  const ctx=vm.createContext({Blob,MediaStream:StableStream,MediaRecorder:Recorder,performance,setInterval,clearInterval,setTimeout,clearTimeout});vm.runInContext(fs.readFileSync(path.join(__dirname,'../recorder.js'),'utf8'),ctx);
+  const video=new Video(),promise=ctx.ISSRecorder.record(video,{active:()=>true,progress:()=>{}});tracks.push({kind:'audio',stop(){}});assert.equal(recStream.tracks.length,2);video.currentTime=.999;video.dispatchEvent(new Event('timeupdate'));assert.equal((await promise).size,2);
+});
+test('stable mirror captures independent canvas and audio destination tracks, not native decoder tracks',async()=>{
+  const tracks=[{kind:'video',stop(){this.stopped=true;}},{kind:'audio',stop(){this.stopped=true;}}];let draws=0,connected=false,closed=false;
+  const canvas={getContext:()=>({drawImage(){draws++;}}),captureStream:()=>({getVideoTracks:()=>[tracks[0]],getTracks:()=>[tracks[0]]})};
+  class AudioContext{state='running';createMediaElementSource(){return {connect(){connected=true;},disconnect(){connected=false;}};}createMediaStreamDestination(){return {stream:{getAudioTracks:()=>[tracks[1]],getTracks:()=>[tracks[1]]}};}async resume(){}async close(){closed=true;}}
+  class MediaStream{constructor(t){this.t=t;}getTracks(){return this.t;}}
+  const ctx=vm.createContext({document:{createElement:()=>canvas},AudioContext,MediaStream,Blob,setTimeout,clearTimeout});vm.runInContext(fs.readFileSync(path.join(__dirname,'../recorder.js'),'utf8'),ctx);
+  const video={videoWidth:1080,videoHeight:1920,readyState:4,muted:true,volume:0,captureStream(){throw Error('native capture not allowed');}};
+  const source=await ctx.ISSRecorder.stableCapture(video);assert.equal(source.stream.getTracks().length,2);assert.equal(video.muted,false);assert.equal(connected,true);source.draw();assert.equal(draws,2);await source.dispose();assert.equal(closed,true);assert.equal(connected,false);assert.ok(tracks.every(t=>t.stopped));
+});
+test('explicit frame capture saves decoded PNG and rejects unavailable or tainted frames',async()=>{
+  const canvas={getContext:()=>({drawImage(){}}),toBlob:cb=>cb(new Blob(['fixture'],{type:'image/png'}))};const ctx=vm.createContext({document:{createElement:()=>canvas},Blob});vm.runInContext(fs.readFileSync(path.join(__dirname,'../recorder.js'),'utf8'),ctx);
+  const video={videoWidth:1080,videoHeight:1920,readyState:4};assert.equal((await ctx.ISSRecorder.stillFrame(video)).type,'image/png');await assert.rejects(ctx.ISSRecorder.stillFrame({...video,readyState:0}),/err_frame_capture/);canvas.toBlob=()=>{throw Error('SecurityError');};await assert.rejects(ctx.ISSRecorder.stillFrame(video),/err_frame_capture/);
+});
+
+test('live canvas capture uses independent video track and only existing browser audio',()=>{
+  const mk=kind=>({kind,readyState:'live',stop(){this.stopped=true;}});
+  const decoded=mk('video'),canvasVideo=mk('video'),audio=mk('audio');let draws=0;
+  const canvas={getContext:()=>({drawImage(){draws++;}}),captureStream:()=>({getVideoTracks:()=>[canvasVideo],getTracks:()=>[canvasVideo]})};
+  class Stream{constructor(tracks){this.tracks=tracks;}getTracks(){return this.tracks;}}
+  const ctx=vm.createContext({document:{createElement:()=>canvas},MediaStream:Stream});vm.runInContext(fs.readFileSync(path.join(__dirname,'../recorder.js'),'utf8'),ctx);
+  const video={videoWidth:1080,videoHeight:1920,readyState:4,captureStream:()=>({getAudioTracks:()=>[audio],getTracks:()=>[decoded,audio]})};
+  const capture=ctx.ISSRecorder.liveCanvasCapture(video);assert.equal(capture.stream.tracks[0],canvasVideo);assert.equal(capture.stream.tracks[1],audio);assert.equal(capture.stream.tracks.length,2);capture.draw();assert.equal(draws,2);capture.dispose();assert.ok([decoded,canvasVideo,audio].every(t=>t.stopped));
+  const silent=ctx.ISSRecorder.liveCanvasCapture({...video,captureStream:()=>{throw Error('NotSupportedError');}});assert.equal(silent.stream.tracks.length,1);silent.dispose();
+  assert.throws(()=>ctx.ISSRecorder.liveCanvasCapture({...video,mediaKeys:{}}),/err_frame_capture/);
+});
+test('recording transfer identifies failed message stage without leaking browser error details',async()=>{
+  const ctx=vm.createContext({Blob,crypto:require('node:crypto').webcrypto,Uint8Array,btoa});vm.runInContext(fs.readFileSync(path.join(__dirname,'../recorder.js'),'utf8'),ctx);
+  const stages=[];await assert.rejects(ctx.ISSRecorder.send(new Blob(['x'],{type:'image/png'}),{username:'alice',id:'123'},async m=>{if(m.action==='record-chunk')throw Error('Sensitive browser details');return {ok:true};},s=>stages.push(s)),/err_message_channel/);assert.deepEqual(stages,['record-start','record-chunk']);
 });

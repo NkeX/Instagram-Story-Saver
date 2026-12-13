@@ -19,15 +19,31 @@
     return {username:owner,id:numeric(result?.entry?.id)||numeric(s.id)||numeric(snapshot.id)||hashId((snapshot.urls||[])[0]||(snapshot.posters||[])[0]||s.key)};
   }
   function replyOwner(text){return username(/^(?:Reply to|Ответить(?: пользователю)?|Responder a)\s+@?([\w.]{1,30}?)(?:\.{3}|…)?$/i.exec(String(text||'').trim())?.[1]);}
+  function verifiedStill(s,snapshot,entry){
+    if(snapshot.type!=='video'||entry?.type!=='image'||entry.confirmedStill!==true||!numeric(entry.id)||!mediaUrl(entry.url))return false;
+    const known=numeric(s.id)||numeric(snapshot.id);
+    if(known)return known===entry.id;
+    return !!mediaUrl(entry.matchedPoster)&&[...(snapshot.urls||[]),...(snapshot.posters||[])].some(u=>sameMedia(u,entry.matchedPoster));
+  }
   function resolve(s, snapshot, result, header){
-    const type=snapshot.type;const entry=result?.entry;
-    // Never use a photo as a substitute for an unresolved video.
+    const entry=result?.entry;const type=verifiedStill(s,snapshot,entry)?'image':snapshot.type;
+    // Never substitute an unconfirmed video thumbnail for an unresolved video.
     const src=entry?.type===type&&mediaUrl(entry.url)?mediaUrl(entry.url):snapshot.urls.map(mediaUrl).find(Boolean);
     const owner=username(s.username)||username(result?.groupOwner)||username(entry?.username)||username(header);
     if(!src)return {error:type==='video'?'err_no_video_url':'err_photo_loading'};
     if(!owner)return {error:'err_owner'};
     return {url:src,type,username:owner,id:numeric(entry?.id)||numeric(s.id)||numeric(snapshot.id)||hashId(mediaKey(src)||src)};
   }
-  const api={username,numeric,route,mediaUrl,mediaKey,sameMedia,profileFromHref,hashId,resolve,identity,replyOwner};
+  function explicitPhoto(s,snapshot,result,header){
+    const photo=result?.photo,known=numeric(s.id)||numeric(snapshot.id);
+    const owner=username(s.username)||username(header)||username(result?.groupOwner)||username(photo?.username);
+    if(!owner)return {error:'err_owner'};
+    const imageUrl=raw=>{const u=mediaUrl(raw);return u&&/\.(?:jpe?g|png|webp|avif|gif)$/i.test(new URL(u).pathname)?u:'';};
+    const matched=photo&&(!known||known===photo.id)&&(!photo.username||photo.username.toLowerCase()===owner.toLowerCase())&&imageUrl(photo.url);
+    const url=matched||(snapshot.posters||[]).map(imageUrl).find(Boolean);
+    if(!url||!(/\.(?:jpe?g|png|webp|avif|gif)$/i.test(new URL(url).pathname)))return {error:'err_poster_unavailable'};
+    return {url,type:'image',username:owner,id:known||(matched&&numeric(photo?.id))||hashId(mediaKey(url)||url)};
+  }
+  const api={explicitPhoto,username,numeric,route,mediaUrl,mediaKey,sameMedia,profileFromHref,hashId,resolve,identity,replyOwner,verifiedStill};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ISSCore=api;
 })(globalThis);

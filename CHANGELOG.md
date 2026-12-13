@@ -1,5 +1,39 @@
 # Changelog
 
+## 1.6.5 — SPA Sender Validation Hotfix (release candidate)
+
+- Capture the media route in the isolated content script at the trusted click, separately from the browser's potentially stale sender URL after same-document navigation.
+- Require the browser-provided Instagram origin when using a different route; retain extension, top-frame, tab, document, profile, CDN and media checks. No new permissions.
+- Add sanitized `senderReason` diagnostic categories for rejected messages; no raw identifiers, URLs or media contents are logged.
+- Extend the mocked full transfer test to a stale profile URL, PNG and multi-chunk WebM data, and add three route/security regression tests. All 61 tests pass; live Instagram integration remains unverified.
+
+## 1.6.4 — Download Message and Live Capture Hotfix (release candidate)
+
+- Accept Chromium’s native 32-hex document identifier in addition to the previously accepted UUID syntax, retaining sender, origin, frame and session checks.
+- Use an independent Canvas track for the live player, with available native audio, and prefer WebM for this fallback. Do not attach Web Audio to the page-owned player or bypass protected-media restrictions.
+- Report sanitized validation errors and recording transfer stages instead of hiding them behind a generic save error.
+- Add four regression tests including a mocked recorder → worker → offscreen → downloads PNG transfer. All 58 automated tests pass; live Chrome/Instagram verification remains pending. No new permissions.
+
+## 1.6.3 — Stable Mirror Recording Hotfix (release candidate)
+
+- Record reconstructed MediaSource playback with independent Canvas and Web Audio tracks to avoid premature decoder-track termination. Check for a cached mirror before attempting to fetch its non-file Blob URL.
+- Shift-click can save the decoded current frame as PNG if no matching photo/poster is available, with explicit status and the existing validated local transfer path (32 MiB image limit).
+- Include sanitized recorder position, duration, byte count and track states in local diagnostics. No new permissions.
+- 54 automated tests pass. Local Chromium MediaSource fixture produced playable MP4 with non-silent audio and PNG. Live Instagram acceptance remains pending.
+
+## 1.6.2 — Story Metadata and Recording Hotfix (release candidate)
+
+- Retain bounded, short-lived prefetched story metadata across navigation and recognize explicit photo types even when a music playback URL is present.
+- Use a fixed recording track set to avoid recorder termination when the source track collection changes.
+- Add explicit Shift-click still-image download and sanitized local failure diagnostics. No new permissions or relaxed validation.
+- Add three regression tests (51 total). Live Instagram acceptance remains pending.
+
+## 1.6.1 — Story Recording Hotfix (release candidate)
+
+- Reconcile native recorder stop with the pinned player and playback coverage, even when the final timeupdate is missing. Reject incomplete or replaced streams.
+- Save the original photo without music when story metadata explicitly identifies a still image and matches its ID or an unambiguous observed source. Do not silently substitute generic video posters.
+- Preserve download validation, permissions, localization and post downloads. Add six regression tests (48 total). Live Instagram acceptance remains pending.
+
 ## 1.6.0 — Post Photo Downloads (release candidate)
 
 - Add single-photo downloads and ordered photo-only carousel batches from open publication permalinks.

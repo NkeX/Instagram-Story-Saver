@@ -62,6 +62,7 @@
     const mime=validateBytes(new Uint8Array(await blob.slice(0,256).arrayBuffer()),declared,kind);
     return blob.slice(0,blob.size,mime);
   }
-  const api={MiB,MAX_FILE,MAX_IMAGE,MAX_TOTAL,formats,mediaUrl,uuid,owner,id,type,postCode,postIndex,postMeta,filename,safeFilename,sniff,validateBytes,readBounded,fetchMedia};
+  const errorCode=(e,fallback)=>typeof e?.message==='string'&&/^err_[a-z0-9_]{1,60}$/.test(e.message)?e.message:fallback;
+  const api={errorCode,MiB,MAX_FILE,MAX_IMAGE,MAX_TOTAL,formats,mediaUrl,uuid,owner,id,type,postCode,postIndex,postMeta,filename,safeFilename,sniff,validateBytes,readBounded,fetchMedia};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ISSSecurity=Object.freeze(api);
 })(globalThis);

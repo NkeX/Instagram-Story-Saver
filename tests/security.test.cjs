@@ -69,3 +69,64 @@ test('untrusted synthetic click does not trigger media selection or extension ca
   for(const file of ['security.js','story-core.js','content.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../'+file),'utf8'),ctx);
   const before=queries;await click({isTrusted:false,preventDefault(){},stopPropagation(){}});assert.equal(queries,before);
 });
+test('explicit PNG frame transfer retains bounded validation and rejects other image formats',async()=>{
+  const {send,urls}=offscreen();const start={action:'record-start',key:'5:frame',tabId:5,username:'alice',id:'123',mime:'image/png'};
+  B.validateMessage({...start,token},sender);
+  assert.throws(()=>B.validateMessage({...start,token,mime:'image/svg+xml'},sender));
+  assert.equal((await send(start)).ok,true);
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0c0AAAAASUVORK5CYII=','base64');
+  assert.equal((await send({action:'record-chunk',key:start.key,tabId:5,base64:png.toString('base64')})).ok,true);
+  const result=await send({action:'record-finish',key:start.key,tabId:5});assert.equal(result.ok,true);assert.match(result.filename,/\.png$/);assert.equal(urls.size,1);
+});
+
+test('native Chromium document token is accepted without weakening extension or origin checks',()=>{
+  const real={...sender,documentId:'D137F983A3CFAB1E9B1C79C862090734'};
+  assert.ok(B.validSender(real,ext));
+  for(const s of [{...real,documentId:'x'.repeat(32)},{...real,documentId:'a'.repeat(31)},{...real,documentId:'a'.repeat(33)},{...real,documentId:real.documentId+':evil'},{...real,id:'evil'},{...real,frameId:2},{...real,url:'https://example.com/stories/alice/123/'}])assert.equal(B.validSender(s,ext),false);
+});
+test('mocked end-to-end PNG transfer traverses recorder, worker and offscreen after profile to story SPA navigation',async()=>{
+  const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+  const {webcrypto}=require('node:crypto');
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0c0AAAAASUVORK5CYII=','base64');
+  const extensionURL='chrome-extension://'+ext+'/';let workerListener,offscreenListener,created=false,downloaded;
+  const blobs=new Map();const workerSender={id:ext,url:extensionURL+'background.js',origin:extensionURL.slice(0,-1)};
+  const contentSender={...sender,url:'https://www.instagram.com/alice/',origin:'https://www.instagram.com',documentId:'D137F983A3CFAB1E9B1C79C862090734'};
+  const pagePath='/stories/alice/123/';
+  const runtimeCall=(listener,m,s)=>new Promise(resolve=>{if(listener(m,s,resolve)===false)resolve(undefined);});
+  const off=vm.createContext({ISSSecurity:S,Blob,Uint8Array,atob,Date,setTimeout:()=>0,clearTimeout(){},URL:{createObjectURL:blob=>{const url='blob:'+extensionURL+webcrypto.randomUUID();blobs.set(url,blob);return url;},revokeObjectURL:url=>blobs.delete(url)},chrome:{runtime:{id:ext,getURL:p=>extensionURL+p,onMessage:{addListener:fn=>offscreenListener=fn}}}});
+  vm.runInContext(read('offscreen.js'),off);
+  const worker=vm.createContext({URL,crypto:webcrypto,Date,setTimeout,clearTimeout,console,chrome:{runtime:{id:ext,getURL:p=>extensionURL+p,getContexts:async()=>created?[{}]:[],sendMessage:m=>runtimeCall(offscreenListener,m,workerSender),onMessage:{addListener:fn=>workerListener=fn}},offscreen:{createDocument:async()=>{created=true;}},downloads:{download:async opts=>{assert.ok(blobs.has(opts.url));downloaded={opts,bytes:Buffer.from(await blobs.get(opts.url).arrayBuffer())};return 1;},search:async()=>[{state:'complete'}],onChanged:{addListener(){}}},tabs:{onRemoved:{addListener(){}}}}});
+  worker.importScripts=(...files)=>{for(const f of files)vm.runInContext(read(f),worker);};
+  vm.runInContext(read('background.js'),worker);
+  const client=vm.createContext({crypto:webcrypto,Blob,Uint8Array,btoa});vm.runInContext(read('recorder.js'),client);
+  const stages=[];const result=await client.ISSRecorder.send(new Blob([png],{type:'image/png'}),{username:'alice',id:'123'},m=>runtimeCall(workerListener,{...m,pagePath},contentSender),s=>stages.push(s));
+  assert.equal(result.ok,true);assert.deepEqual(downloaded.bytes,png);assert.match(downloaded.opts.filename,/^Instagram Stories\/alice_.*_123\.png$/);assert.equal(downloaded.opts.conflictAction,'uniquify');assert.equal(blobs.size,0);
+  assert.deepEqual(stages,['record-start','record-chunk','record-finish']);
+  const denied=await runtimeCall(workerListener,{action:'record-start',username:'alice',id:'123',mime:'image/png',token,pagePath},{...contentSender,documentId:'invalid'});assert.equal(denied.error,'err_sender');assert.equal(denied.senderReason,'document');
+  // Transfer more than one chunk with the same pinned route, then validate bytes unchanged.
+  const webm=Buffer.alloc(600000);webm.set([0x1a,0x45,0xdf,0xa3]);webm.write('webm',10);
+  // offscreen's per-tab rate limit is independent of route verification: use another tab.
+  const videoResult=await client.ISSRecorder.send(new Blob([webm],{type:'video/webm'}),{username:'alice',id:'123'},m=>runtimeCall(workerListener,{...m,pagePath},{...contentSender,tab:{id:6}}));
+  assert.equal(videoResult.ok,true);assert.deepEqual(downloaded.bytes,webm);assert.match(downloaded.opts.filename,/\.webm$/);
+});
+
+
+test('SPA route is accepted from isolated client with browser-verified Instagram origin',()=>{
+ const s={...sender,url:'https://www.instagram.com/alice/',origin:'https://www.instagram.com'};
+ const pagePath='/stories/alice/123/';
+ assert.ok(B.validSender(s,ext,pagePath));assert.equal(B.validSender(s,ext),false);
+ B.validateMessage({action:'record-start',username:'alice',id:'123',token,mime:'image/png',pagePath},s);
+ assert.throws(()=>B.validateMessage({action:'record-start',username:'bob',id:'123',token,mime:'image/png',pagePath},s));
+ assert.ok(B.validSender({...s,url:undefined},ext,pagePath));
+});
+test('SPA override fails closed on wrong origin, untrusted frame, missing document and invalid routes',()=>{
+ const s={...sender,url:'https://www.instagram.com/alice/',origin:'https://www.instagram.com'},p='/stories/alice/123/';
+ for(const [patch,reason] of [[{id:'evil'},'extension'],[{origin:'null'},'origin'],[{origin:undefined},'origin'],[{url:'https://evil.test/'},'url'],[{frameId:2},'frame'],[{tab:{id:-1}},'tab'],[{tab:{id:5,url:'https://evil.test/'}},'tab_origin'],[{documentId:undefined},'document']])assert.equal(B.senderFailure({...s,...patch},ext,p),reason);
+ for(const path of ['/alice/','/stories/','https://www.instagram.com/stories/alice/123/','/stories/alice/123/?x=1',{},'/stories/alice/123/../'])assert.equal(B.senderFailure(s,ext,path),'route');
+});
+test('SPA post downloads keep permalink, owner and CDN checks',()=>{
+ const s={...sender,url:'https://www.instagram.com/alice/',origin:'https://www.instagram.com'},pagePath='/alice/p/Ab_c-123/';
+ const m={action:'download-post-photo',pagePath,username:'alice',postCode:'Ab_c-123',index:1,type:'image',url};
+ assert.ok(B.validSender(s,ext,pagePath));B.validateMessage(m,s);
+ for(const x of [{...m,postCode:'other'},{...m,username:'bob'},{...m,url:'https://evil.test/a.jpg'},{...m,pagePath:'/stories/alice/123/'}])assert.throws(()=>B.validateMessage(x,s));
+});

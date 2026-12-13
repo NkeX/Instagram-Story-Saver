@@ -24,7 +24,7 @@ async function dispatch(m){
     try{return await finish(k,j,await S.fetchMedia(m.url,m.type));}catch(e){remove(k);throw e;}
   }
   if(m.action==='record-start'){
-    if(!['video/mp4','video/webm'].includes(m.mime))throw Error('err_invalid_format');begin(m,S.MAX_FILE);
+    if(!['video/mp4','video/webm','image/png'].includes(m.mime))throw Error('err_invalid_format');begin(m,m.mime==='image/png'?S.MAX_IMAGE:S.MAX_FILE);
   }else if(m.action==='record-cancel'){remove(k);}
   else if(m.action==='record-release'){for(const [key,job] of jobs)if(job.url&&job.url===m.url)remove(key);}
   else if(m.action==='tab-closed'){for(const [key,job] of jobs)if(job.tabId===m.tabId&&!job.url&&!job.busy)remove(key);lastStart.delete(m.tabId);}
@@ -32,7 +32,7 @@ async function dispatch(m){
     if(!j||j.url||j.busy||j.tabId!==m.tabId)throw Error('err_save_session_expired');
     if(m.action==='record-chunk'){
       if(typeof m.base64!=='string'||m.base64.length>699052||m.base64.length%4||!/^[A-Za-z0-9+/]+={0,2}$/.test(m.base64))throw Error('err_chunk');
-      const bytes=Uint8Array.from(atob(m.base64),c=>c.charCodeAt(0));if(!bytes.length||j.size+bytes.length>S.MAX_FILE||j.chunks.length>=1024){remove(k);throw Error('err_record_budget');}j.size+=bytes.length;j.chunks.push(bytes);
+      const bytes=Uint8Array.from(atob(m.base64),c=>c.charCodeAt(0));if(!bytes.length||j.size+bytes.length>j.reserved||j.chunks.length>=1024){remove(k);throw Error('err_record_budget');}j.size+=bytes.length;j.chunks.push(bytes);
     }else if(m.action==='record-finish'){
       if(!j.size)throw Error('err_no_record_data');j.busy=true;
       try{return await finish(k,j,new Blob(j.chunks,{type:j.mime}));}catch(e){remove(k);throw e;}
@@ -42,5 +42,5 @@ async function dispatch(m){
 }
 chrome.runtime.onMessage.addListener((m,s,respond)=>{
   if(m?.target!=='iss-offscreen'||s.id!==chrome.runtime.id||s.tab||(s.url!==undefined&&s.url!==chrome.runtime.getURL('background.js'))||(s.origin!==undefined&&s.origin!==chrome.runtime.getURL('').slice(0,-1))||s.documentId!==undefined)return false;
-  dispatch(m).then(respond,()=>respond({ok:false,error:'err_security'}));return true;
+  dispatch(m).then(respond,e=>respond({ok:false,error:S.errorCode(e,'err_security')}));return true;
 });

@@ -50,14 +50,14 @@
     root.style.left=`${Math.max(4,Math.min(innerWidth-width-4,view.current.r.right-width-10))}px`;root.style.top=`${Math.max(4,Math.min(innerHeight-48,view.current.r.top+10))}px`;
   }
   async function save(e,batch){e.preventDefault();e.stopPropagation();if(!e.isTrusted||busy)return;
-    const post=P.route(location.pathname),view=post&&select(post);if(!view)return;
+    const pagePath=location.pathname,post=P.route(pagePath),view=post&&select(post);if(!view)return;
     const match=matched(post,view,query(post)||metadata);let jobs,owner=match?.data.username||view.owner;
     if(batch){if(!match){notify('err_post_metadata');return;}jobs=P.plan(match.data);}
     else{if(view.current.video||match?.slide.type==='video')return;const url=match?.slide.urls[0]||view.current.url;if(!url){notify('err_photo_loading');return;}jobs=[{index:match?.slide.index??(view.arrows||metadata?0:1),url}];}
     if(!S.owner(owner)){notify('err_post_owner');return;}if(!jobs?.length)return;
     busy=true;one.disabled=all.disabled=true;let done=0;
     try{for(const job of jobs){if(P.route(location.pathname)?.code!==post.code)throw Error('err_post_changed');notify('post_progress',[String(done+1),String(jobs.length)],true);
-        const result=await chrome.runtime.sendMessage({action:'download-post-photo',type:'image',username:owner,postCode:post.code,index:job.index,url:job.url});if(!result?.ok)throw Error('err_safe_save');done++;
+        const result=await chrome.runtime.sendMessage({action:'download-post-photo',pagePath,type:'image',username:owner,postCode:post.code,index:job.index,url:job.url});if(!result?.ok)throw Error('err_safe_save');done++;
         if(done<jobs.length)await new Promise(r=>setTimeout(r,1100));
       }notify('post_done',[String(done)]);
     }catch{notify('post_failed',[String(done),String(jobs.length)]);}finally{busy=false;one.disabled=all.disabled=false;}
