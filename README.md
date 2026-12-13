@@ -58,7 +58,11 @@ node --test tests/*.test.cjs
 
 ## Disclaimer
 
-An independent project, not affiliated with Instagram or Meta. Only save media you are authorized to retain. No license has been granted for reuse or redistribution of the source code.
+An independent project, not affiliated with Instagram or Meta. Only save media you are authorized to retain.
+
+## License
+
+[MIT License](LICENSE) © 2026 NkeX
 
 ---
 
