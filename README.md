@@ -18,6 +18,8 @@ A lightweight Chrome extension for saving Instagram Stories, Highlights, and pos
 
 ## Installation
 
+These instructions are for users who already have [permission](LICENSE) to install and run the extension.
+
 Requires Google Chrome 116 or later.
 
 1. [Download the ZIP](https://github.com/NkeX/Instagram-Story-Saver/archive/refs/heads/master.zip) and extract it.
@@ -62,7 +64,9 @@ An independent project, not affiliated with Instagram or Meta. Only save media y
 
 ## License
 
-[MIT License](LICENSE) © 2026 NkeX
+Copyright © 2026 NkeX. All rights reserved.
+
+You may view and study this source code. Installing or running the extension, reusing the code, modifying it or distributing it requires prior written permission from NkeX, subject to the exceptions in the [proprietary license](LICENSE). Earlier MIT grants remain unaffected.
 
 ---
 
